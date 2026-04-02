@@ -1,0 +1,33 @@
+#!/bin/sh
+
+# Get all staged files that are not deleted
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=d)
+
+# Initialize an empty list of files to lint
+FILES_TO_LINT=""
+
+# Iterate through each staged file
+for FILE in $STAGED_FILES
+do
+  # Check if the file has a .js or .ts extension
+  if echo "$FILE" | grep -E '\.(js|ts)$' > /dev/null; then
+    echo "Adding $FILE to the list of files to lint"
+    FILES_TO_LINT="$FILES_TO_LINT $FILE"
+  fi
+done
+
+# If there are files to lint, run Prettier and ESLint
+if [ -n "$FILES_TO_LINT" ]; then
+  echo "Linting files: $FILES_TO_LINT"
+  npm run lint:github-action -- $FILES_TO_LINT  # Runs ESLint on the staged files
+
+  # Check if linting was successful
+  if [ $? -ne 0 ]; then
+    echo "Linting failed. Aborting build."
+    exit 1  # Abort the script if linting fails
+  fi
+fi
+
+
+# Run the build if linting passes
+npm run build:all

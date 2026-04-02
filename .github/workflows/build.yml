@@ -1,0 +1,58 @@
+name: Pehchan CI
+
+on:
+  pull_request:
+    branches:
+      - '*'
+
+jobs:
+  linting_checks:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+
+    env:
+      NODE_ENV: ci
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install jq
+        run: sudo apt-get install jq
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - name: Install dependencies
+        env:
+          NPM_AUTH_TOKEN: ${{ secrets.NPM_ACCESS_TOKEN }}
+        run: npm run ci:cached
+
+      - name: Execute linting checks
+        env:
+          IS_DEBUG_MODE: ${{ secrets.ACTIONS_RUNNER_DEBUG == 'true' || secrets.ACTIONS_STEP_DEBUG == 'true' }}
+        run: |
+          github_response=$(curl -s -H "Authorization: token ${{ secrets.NPM_ACCESS_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100")
+          if [ "$IS_DEBUG_MODE" == "true" ]; then
+            echo "Github response is: $github_response"
+          fi
+          files_changed=$(echo $github_response | jq -r '.[] | select(.status != "removed" and .filename and (.filename | type == "string") and (.filename | endswith(".ts"))) | .filename')
+          echo "Files changed are: $files_changed"
+          if [ -n "$files_changed" ]; then
+            npm run lint:github-action -- $files_changed
+          else
+            echo "No Typescript files were changed."
+          fi
