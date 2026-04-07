@@ -40,16 +40,13 @@ export class KYCController {
     }
   }
 
-  @Post('/verify-otp')
-  public async verifyOTP(@Body() verification: { userId: string; otp: string }): Promise<any> {
-    return await this.kycService.verifyOTP(verification);
-  }
-
-  @Post('/resend-otp')
+  @Post('/resend-mobile-otp')
   @HttpCode(200)
-  public async resendOTP(@Body() body: { userId: string; mobile: string }): Promise<any> {
+  public async resendMobileOTP(@HeaderParam('authorization') token: string): Promise<any> {
     try {
-      const result = await this.kycService.resendOTP(body.userId, body.mobile);
+      // Extract token from "Bearer <token>" format
+      const authToken = token?.replace('Bearer ', '') || '';
+      const result = await this.kycService.resendMobileOTP(authToken);
 
       // Check if the error message indicates rate limiting
       if (!result.success && result.message === 'otp rate limit exceeded') {
@@ -65,16 +62,17 @@ export class KYCController {
     }
   }
 
-  @Post('/logout')
-  public async logout(@HeaderParam('authorization') token: string): Promise<any> {
-    // Extract token from "Bearer <token>" format
-    const authToken = token?.replace('Bearer ', '') || '';
-    return await this.kycService.logout(authToken);
-  }
+  @Post('/verify/mobile-otp')
+  @HttpCode(200)
+  public async verifyMobileOTP(@HeaderParam('authorization') token: string, @Body() body: { otp: string }): Promise<any> {
+    try {
+      // Extract token from "Bearer <token>" format
+      const authToken = token?.replace('Bearer ', '') || '';
+      const result = await this.kycService.verifyMobileOTP(authToken, body.otp);
 
-  @Get('/validate-token')
-  public async validateToken(@HeaderParam('authorization') token: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    return await this.kycService.validateToken(authToken);
+      return result;
+    } catch (error) {
+      throw error;
+    }
   }
 }

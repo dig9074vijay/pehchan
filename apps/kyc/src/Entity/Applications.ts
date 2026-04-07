@@ -12,7 +12,6 @@ export class Applications {
   id: string;
 
   @Column({ name: 'user_id', type: 'uuid', nullable: true })
-  @Index()
   userId: string;
 
   @Column({ type: 'varchar', length: 15, nullable: false })

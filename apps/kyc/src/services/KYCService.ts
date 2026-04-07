@@ -1,39 +1,34 @@
+import JWTUtils from '../../../../packages/jwt-utils/dist/index';
 import { Inject, Service } from 'typedi';
-import { RateLimiter } from '../utils/RateLimiter';
 import { RateLimitError } from '../classes/RateLimitError';
-import { UserService } from './UserService';
-
-// Rate limit configuration constants
-const OTP_RATE_LIMIT_CONFIG = {
-  maxRequests: 5,
-  windowSeconds: 300, // 5 minutes
-  keyPrefix: 'otp_rate_limit',
-};
+import { ApplicationService } from './ApplicationService';
+import { RedisService } from './RedisService';
+import { generateRandomId } from '../utils/helpers';
+import { LOGIN_FLOW, OTP_CHANNELS, SIGNUP_FLOW } from '../constants/AppConstants';
+import { OTPClient } from '../client/OTPClient';
 
 interface LoginCredentials {
   mobile?: string;
 }
 
 interface LoginResponse {
-  success: boolean;
+  success?: boolean;
   token?: string;
   userId?: string;
   message?: string;
   requiresOTP?: boolean;
 }
 
-interface OTPVerification {
-  userId: string;
-  otp: string;
-}
-
 @Service()
 export class KYCService {
   @Inject()
-  private rateLimiter!: RateLimiter;
+  private applicationService!: ApplicationService;
 
   @Inject()
-  private userService!: UserService;
+  private redisService!: RedisService;
+
+  @Inject()
+  private otpClient!: OTPClient;
 
   async login(credentials: LoginCredentials): Promise<LoginResponse> {
     try {
@@ -47,53 +42,43 @@ export class KYCService {
         };
       }
 
-      let shouldCreateNewUser = false;
+      let shouldCreateNewApplication = false;
 
-      // TODO: Implement actual database lookup
-      const user = await this.userService.checkUserByMobile(mobile);
-      if (!user) {
-        shouldCreateNewUser = true;
+      const application = await this.applicationService.getApplicationByPhone(mobile);
+
+      if (!application) {
+        console.log('No application found for mobile:', mobile);
+        shouldCreateNewApplication = true;
       }
-      console.log('User lookup result:', user, 'Should create new user?', shouldCreateNewUser);
-      // Mock response - replace with actual authentication logic
-      const mockUser = {
-        id: user.id,
-        mobile: user.mobile,
-        isVerified: user.isVerified,
-      };
 
-      // TODO: Verify password hash
-      // const isValidPassword = await bcrypt.compare(password, user.passwordHash);
+      if (shouldCreateNewApplication) {
+        const id = generateRandomId();
+        const flowContext = { id, flow: SIGNUP_FLOW };
+        this.redisService.setWithExpiry(`flow_context:${mobile}`, JSON.stringify(flowContext), 300); // Store flow context for 5 minutes
+      } else {
+        const id = application!.id;
+        const flowContext = { id, flow: LOGIN_FLOW };
+        this.redisService.setWithExpiry(`flow_context:${mobile}`, JSON.stringify(flowContext), 300); // Store flow context for 5 minutes
+      }
 
-      // If user requires OTP verification
-      if (!mockUser.isVerified) {
-        // Check rate limit before sending OTP
-        console.log('Checking rate limit for mobile:', mobile);
-        const rateLimitResult = await this.rateLimiter.checkLimit(mobile, OTP_RATE_LIMIT_CONFIG);
+      // Send OTP to user's phone
+      const otpResult = await this.otpClient.sendOTP(mobile, OTP_CHANNELS.SMS);
 
-        if (!rateLimitResult.allowed) {
-          throw new RateLimitError('otp rate limit exceeded', rateLimitResult.resetTime, rateLimitResult.remaining);
-        }
-
-        // TODO: Send OTP to user's phone
-        // await this.sendOTP(mockUser.id, mobile);
-
+      if (!otpResult.success) {
         return {
-          success: true,
-          requiresOTP: true,
-          userId: mockUser.id,
-          message: `OTP sent to your registered contact. ${rateLimitResult.remaining} attempts remaining.`,
+          success: false,
+          message: 'Failed to send OTP',
         };
       }
 
-      // Generate session token
-      const token = await this.generateToken(mockUser.id);
+      // Store OTP requestId mapped to mobile for verification
+      await this.redisService.setWithExpiry(`otp_request:${mobile}`, otpResult.requestId, 300);
 
+      const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
+      const token = jwtUtils.generateToken({ mobile }, { expiresIn: '5m' }); // Generate a temporary token for OTP verification
       return {
-        success: true,
         token,
-        userId: mockUser.id,
-        message: 'Login successful',
+        message: `OTP sent to ${mobile}`,
       };
     } catch (error) {
       console.error('Login error:', error);
@@ -112,127 +97,51 @@ export class KYCService {
       };
     }
   }
-
-  /**
-   * Verify OTP for two-factor authentication
-   */
-  async verifyOTP(verification: OTPVerification): Promise<LoginResponse> {
+  async resendMobileOTP(token: string): Promise<{ success: boolean; message: string; token?: string }> {
     try {
-      const { userId, otp } = verification;
+      // Decode token to get mobile number
+      const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
 
-      // TODO: Verify OTP from database/cache
-      // const isValidOTP = await this.otpRepository.verify(userId, otp);
+      let mobile: string;
+      try {
+        const payload = jwtUtils.verifyToken(token);
+        mobile = payload.mobile;
 
-      // Mock OTP verification
-      const isValidOTP = otp === '123456';
-
-      if (!isValidOTP) {
+        if (!mobile) {
+          return {
+            success: false,
+            message: 'Invalid token: mobile number not found',
+          };
+        }
+      } catch {
         return {
           success: false,
-          message: 'Invalid or expired OTP',
+          message: 'Invalid or expired token',
+        };
+      }
+      // Send new OTP
+      const otpResult = await this.otpClient.sendOTP(mobile, OTP_CHANNELS.SMS);
+
+      if (!otpResult.success) {
+        return {
+          success: false,
+          message: 'Failed to send OTP',
         };
       }
 
-      // Generate session token after successful OTP verification
-      const token = await this.generateToken(userId);
+      // Store new OTP requestId mapped to mobile for verification
+      await this.redisService.setWithExpiry(`otp_request:${mobile}`, otpResult.requestId, 300);
 
-      // TODO: Mark user as verified
-      // await this.userRepository.updateVerificationStatus(userId, true);
-
-      return {
-        success: true,
-        token,
-        userId,
-        message: 'OTP verified successfully',
-      };
-    } catch (error) {
-      console.error('OTP verification error:', error);
-      return {
-        success: false,
-        message: 'An error occurred during OTP verification',
-      };
-    }
-  }
-
-  /**
-   * Generate authentication token (JWT)
-   */
-  private async generateToken(userId: string): Promise<string> {
-    // TODO: Implement JWT token generation
-    // const token = jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
-
-    // Mock token generation
-    const timestamp = Date.now();
-    return `mock_token_${userId}_${timestamp}`;
-  }
-
-  /**
-   * Logout user and invalidate session
-   */
-  async logout(_token: string): Promise<{ success: boolean; message: string }> {
-    try {
-      // TODO: Invalidate token in database/cache
-      // await this.tokenRepository.invalidate(token);
+      // Generate a new token with updated timestamp
+      const newToken = jwtUtils.generateToken({ mobile }, { expiresIn: '5m' });
 
       return {
         success: true,
-        message: 'Logged out successfully',
+        message: `OTP resent successfully to ${mobile}`,
+        token: newToken,
       };
     } catch (error) {
-      console.error('Logout error:', error);
-      return {
-        success: false,
-        message: 'An error occurred during logout',
-      };
-    }
-  }
-
-  /**
-   * Validate existing session token
-   */
-  async validateToken(token: string): Promise<{ valid: boolean; userId?: string }> {
-    try {
-      // TODO: Verify JWT token
-      // const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      // Mock validation
-      const isValid = token.startsWith('mock_token_');
-
-      if (isValid) {
-        const userId = token.split('_')[2];
-        return { valid: true, userId };
-      }
-
-      return { valid: false };
-    } catch (error) {
-      console.error('Token validation error:', error);
-      return { valid: false };
-    }
-  }
-
-  /**
-   * Resend OTP to user
-   */
-  async resendOTP(_userId: string, mobile: string): Promise<{ success: boolean; message: string }> {
-    try {
-      // Check rate limit before resending OTP
-      const rateLimitResult = await this.rateLimiter.checkLimit(mobile, OTP_RATE_LIMIT_CONFIG);
-
-      if (!rateLimitResult.allowed) {
-        throw new RateLimitError('otp rate limit exceeded', rateLimitResult.resetTime, rateLimitResult.remaining);
-      }
-
-      // TODO: Generate and send new OTP
-      // const otp = await this.generateOTP();
-      // await this.otpRepository.save(userId, otp);
-      // await this.sendOTP(userId, mobile, otp);
-
-      return {
-        success: true,
-        message: `OTP resent successfully. ${rateLimitResult.remaining} attempts remaining.`,
-      };
-    } catch (error) {
-      console.error('Resend OTP error:', error);
+      console.error('Resend mobile OTP error:', error);
 
       // Handle rate limit errors specifically
       if (error instanceof RateLimitError) {
@@ -245,6 +154,117 @@ export class KYCService {
       return {
         success: false,
         message: 'Failed to resend OTP',
+      };
+    }
+  }
+
+  /**
+   * Verify mobile OTP with authentication
+   */
+  async verifyMobileOTP(token: string, otp: string): Promise<{ success: boolean; message: string; token?: string; userId?: string }> {
+    try {
+      // Decode token to get mobile number
+      const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
+
+      let mobile: string;
+      try {
+        const payload = jwtUtils.verifyToken(token);
+        mobile = payload.mobile;
+
+        if (!mobile) {
+          return {
+            success: false,
+            message: 'Invalid token: mobile number not found',
+          };
+        }
+      } catch {
+        return {
+          success: false,
+          message: 'Invalid or expired token',
+        };
+      }
+
+      // Get OTP requestId from Redis
+      const requestId = await this.redisService.get(`otp_request:${mobile}`);
+
+      if (!requestId) {
+        return {
+          success: false,
+          message: 'OTP session expired or not found',
+        };
+      }
+
+      // Verify OTP using OTPClient
+      const verifyResult = await this.otpClient.verifyOTP(requestId, otp);
+
+      if (!verifyResult.verified) {
+        return {
+          success: false,
+          message: verifyResult.message,
+          ...(verifyResult.attemptsRemaining !== undefined && { attemptsRemaining: verifyResult.attemptsRemaining }),
+        };
+      }
+
+      // OTP verified successfully - get or create application
+      const flowContextStr = await this.redisService.get(`flow_context:${mobile}`);
+
+      if (!flowContextStr) {
+        return {
+          success: false,
+          message: 'Session expired. Please login again.',
+        };
+      }
+
+      const flowContext = JSON.parse(flowContextStr);
+      const { id, flow } = flowContext;
+
+      let application;
+
+      if (flow === SIGNUP_FLOW) {
+        // Create new application
+        application = await this.applicationService.createApplication({
+          phone: mobile,
+          currentStep: 'mobile_verification',
+          nextStep: 'email_verification',
+          id: id,
+        });
+      } else {
+        // Get existing application
+        application = await this.applicationService.getApplicationById(id);
+
+        if (!application) {
+          return {
+            success: false,
+            message: 'Application not found',
+          };
+        }
+      }
+
+      // Generate full session token (7 days)
+      const sessionToken = jwtUtils.generateToken(
+        {
+          userId: application.id,
+          mobile: application.phone,
+        },
+        { expiresIn: '7d' }
+      );
+
+      // Clean up temporary data
+      await this.redisService.del(`otp_request:${mobile}`);
+      await this.redisService.del(`flow_context:${mobile}`);
+
+      return {
+        success: true,
+        message: 'OTP verified successfully',
+        token: sessionToken,
+        userId: application.id,
+      };
+    } catch (error) {
+      console.error('Verify mobile OTP error:', error);
+
+      return {
+        success: false,
+        message: 'Failed to verify OTP',
       };
     }
   }

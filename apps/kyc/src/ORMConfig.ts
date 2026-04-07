@@ -6,9 +6,8 @@
  */
 
 import { DataSourceOptions } from 'typeorm';
-import { nodeEnv, PRODUCTION } from './constants/AppConstants';
+import { DEVELOPMENT, nodeEnv, PRODUCTION } from './constants/AppConstants';
 import 'dotenv/config';
-
 export const DATABASE_CONNECTIONS = [
   {
     connectionName: 'master',
@@ -17,14 +16,14 @@ export const DATABASE_CONNECTIONS = [
       host: process.env.DB_HOST!,
       port: Number(process.env.DB_PORT),
       username: process.env.DB_USER,
-      password: process.env.DB_PASS || 'walletpass',
+      password: process.env.DB_PASS,
       database: process.env.DB_NAME,
       synchronize: false,
       migrationsRun: false,
       logging: nodeEnv != PRODUCTION,
-      entities: [nodeEnv === 'develop' ? 'src/Entity/**/*.ts' : 'dist/Entity/**/*.js'],
-      migrations: [nodeEnv === 'develop' ? 'src/migrations/**/*.ts' : 'dist/migrations/**/*.js'],
-      subscribers: [nodeEnv === 'develop' ? 'src/subscribers/**/*.ts' : 'dist/subscribers/**/*.js'],
+      entities: [nodeEnv === DEVELOPMENT ? 'src/Entity/**/*.ts' : 'dist/Entity/**/*.js'],
+      migrations: [nodeEnv === DEVELOPMENT ? 'src/migrations/**/*.ts' : 'dist/migrations/**/*.js'],
+      subscribers: [nodeEnv === DEVELOPMENT ? 'src/subscribers/**/*.ts' : 'dist/subscribers/**/*.js'],
       extra: {
         poolSize: 20,
         connectionTimeoutMillis: 5000,
