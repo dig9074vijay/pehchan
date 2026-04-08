@@ -8,3 +8,26 @@ export const OTP_CHANNELS: { [key: string]: 'sms' | 'email' } = {
   SMS: 'sms',
   EMAIL: 'email',
 };
+
+export const ONBOARDING_STEP = {
+  MOBILE_VERIFICATION: 'mobile_verification',
+  EMAIL_VERIFICATION: 'email_verification',
+  PAN_VERIFICATION: 'pan_verification',
+  AADHAAR_VERIFICATION: 'aadhaar_verification',
+  PAN_IMAGE_UPLOAD: 'pan_image_upload',
+  PERSONAL_DETAILS: 'personal_details',
+  BANK_DETAILS: 'bank_details',
+  LIVELINESS_DETECTION: 'liveliness_detection',
+  DECLARATION: 'declaration',
+  SIGNATURE: 'signature',
+  NOMINEE: 'nominee',
+  INCOME_PROOF: 'income_proof',
+  AADHAAR_E_SIGN_DOCUMENTS: 'aadhaar_e_sign_documents',
+  E_SIGN_COMPLETED: 'e_sign_completed',
+  VERIFICATION_PENDING: 'verification_pending',
+  VERIFIED: 'verified',
+  RE_VERIFICATION: 're_verification',
+  MODIFICATION: 'modification',
+  USER_SETUP: 'user_setup',
+  COMPLETED: 'completed',
+} as const;

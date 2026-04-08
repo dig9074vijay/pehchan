@@ -4,7 +4,7 @@ import { RateLimitError } from '../classes/RateLimitError';
 import { ApplicationService } from './ApplicationService';
 import { RedisService } from './RedisService';
 import { generateRandomId } from '../utils/helpers';
-import { LOGIN_FLOW, OTP_CHANNELS, SIGNUP_FLOW } from '../constants/AppConstants';
+import { LOGIN_FLOW, ONBOARDING_STEP, OTP_CHANNELS, SIGNUP_FLOW } from '../constants/AppConstants';
 import { OTPClient } from '../client/OTPClient';
 
 interface LoginCredentials {
@@ -14,7 +14,7 @@ interface LoginCredentials {
 interface LoginResponse {
   success?: boolean;
   token?: string;
-  userId?: string;
+  applicationId?: string;
   message?: string;
   requiresOTP?: boolean;
 }
@@ -161,7 +161,7 @@ export class KYCService {
   /**
    * Verify mobile OTP with authentication
    */
-  async verifyMobileOTP(token: string, otp: string): Promise<{ success: boolean; message: string; token?: string; userId?: string }> {
+  async verifyMobileOTP(token: string, otp: string): Promise<{ success: boolean; message: string; token?: string; user?: any }> {
     try {
       // Decode token to get mobile number
       const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
@@ -201,11 +201,13 @@ export class KYCService {
         return {
           success: false,
           message: verifyResult.message,
-          ...(verifyResult.attemptsRemaining !== undefined && { attemptsRemaining: verifyResult.attemptsRemaining }),
+          ...(verifyResult.attemptsRemaining !== undefined && {
+            attemptsRemaining: verifyResult.attemptsRemaining,
+          }),
         };
       }
 
-      // OTP verified successfully - get or create application
+      // Get flow context from Redis
       const flowContextStr = await this.redisService.get(`flow_context:${mobile}`);
 
       if (!flowContextStr) {
@@ -221,21 +223,21 @@ export class KYCService {
       let application;
 
       if (flow === SIGNUP_FLOW) {
-        // Create new application
+        // Create new application with mobile already verified
         application = await this.applicationService.createApplication({
-          phone: mobile,
-          currentStep: 'mobile_verification',
-          nextStep: 'email_verification',
           id: id,
+          phone: mobile,
+          currentStep: ONBOARDING_STEP.MOBILE_VERIFICATION,
+          nextStep: ONBOARDING_STEP.EMAIL_VERIFICATION,
         });
       } else {
-        // Get existing application
-        application = await this.applicationService.getApplicationById(id);
+        // Get existing application by phone
+        application = await this.applicationService.getApplicationByPhone(mobile);
 
         if (!application) {
           return {
             success: false,
-            message: 'Application not found',
+            message: 'Application not found. Please sign up.',
           };
         }
       }
@@ -243,11 +245,24 @@ export class KYCService {
       // Generate full session token (7 days)
       const sessionToken = jwtUtils.generateToken(
         {
-          userId: application.id,
+          applicationId: application.id,
           mobile: application.phone,
         },
         { expiresIn: '7d' }
       );
+
+      // Store application in cache
+      await this.redisService.setWithExpiry(`application:${application.id}`, JSON.stringify(application), 604800); // 7 days
+
+      // Update application step if current step is MOBILE_VERIFICATION
+      if (application.currentStep === ONBOARDING_STEP.MOBILE_VERIFICATION) {
+        const updatedApplication = await this.applicationService.updateApplication(application.id, {
+          nextStep: ONBOARDING_STEP.EMAIL_VERIFICATION,
+        });
+        if (updatedApplication) {
+          application = updatedApplication;
+        }
+      }
 
       // Clean up temporary data
       await this.redisService.del(`otp_request:${mobile}`);
@@ -257,7 +272,14 @@ export class KYCService {
         success: true,
         message: 'OTP verified successfully',
         token: sessionToken,
-        userId: application.id,
+        user: {
+          id: application.id,
+          phone: application.phone,
+          email: application.email,
+          currentStep: application.currentStep,
+          nextStep: application.nextStep,
+          isApplicationCompleted: application.isApplicationCompleted,
+        },
       };
     } catch (error) {
       console.error('Verify mobile OTP error:', error);

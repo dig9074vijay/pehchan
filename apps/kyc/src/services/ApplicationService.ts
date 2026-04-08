@@ -28,8 +28,6 @@ export class ApplicationService {
     if (!application) {
       application = await this.applicationRepository.create({
         phone,
-        currentStep: 'mobile_verification',
-        nextStep: 'pan_verification',
       });
     }
 
