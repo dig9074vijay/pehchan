@@ -14,6 +14,10 @@ export class ApplicationService {
     return await this.applicationRepository.findByPhone(phone);
   }
 
+  async getApplicationByEmail(email: string): Promise<Applications | null> {
+    return await this.applicationRepository.findByEmail(email);
+  }
+
   async createApplication(data: Partial<Applications>): Promise<Applications> {
     return await this.applicationRepository.create(data);
   }

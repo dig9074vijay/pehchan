@@ -3,7 +3,7 @@ import { Inject, Service } from 'typedi';
 import { RateLimitError } from '../classes/RateLimitError';
 import { ApplicationService } from './ApplicationService';
 import { RedisService } from './RedisService';
-import { generateRandomId } from '../utils/helpers';
+import { validateEmail, isEmailDomainAllowed } from '../utils/helpers';
 import { LOGIN_FLOW, ONBOARDING_STEP, OTP_CHANNELS, SIGNUP_FLOW } from '../constants/AppConstants';
 import { OTPClient } from '../client/OTPClient';
 
@@ -52,8 +52,7 @@ export class KYCService {
       }
 
       if (shouldCreateNewApplication) {
-        const id = generateRandomId();
-        const flowContext = { id, flow: SIGNUP_FLOW };
+        const flowContext = { flow: SIGNUP_FLOW };
         this.redisService.setWithExpiry(`flow_context:${mobile}`, JSON.stringify(flowContext), 300); // Store flow context for 5 minutes
       } else {
         const id = application!.id;
@@ -218,14 +217,14 @@ export class KYCService {
       }
 
       const flowContext = JSON.parse(flowContextStr);
-      const { id, flow } = flowContext;
+      const { flow } = flowContext;
 
       let application;
 
       if (flow === SIGNUP_FLOW) {
         // Create new application with mobile already verified
+        // Database will auto-generate UUID for id
         application = await this.applicationService.createApplication({
-          id: id,
           phone: mobile,
           currentStep: ONBOARDING_STEP.MOBILE_VERIFICATION,
           nextStep: ONBOARDING_STEP.EMAIL_VERIFICATION,
@@ -287,6 +286,223 @@ export class KYCService {
       return {
         success: false,
         message: 'Failed to verify OTP',
+      };
+    }
+  }
+
+  /**
+   * Add email to user's application
+   */
+  async addEmail(token: string, email: string): Promise<{ success: boolean; message: string; user?: any }> {
+    try {
+      // Decode token to get application ID
+      const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
+
+      let applicationId: string;
+      try {
+        const payload = jwtUtils.verifyToken(token);
+        applicationId = payload.applicationId;
+
+        if (!applicationId) {
+          return {
+            success: false,
+            message: 'Invalid token: application ID not found',
+          };
+        }
+      } catch {
+        return {
+          success: false,
+          message: 'Invalid or expired token',
+        };
+      }
+
+      // Get current application
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return {
+          success: false,
+          message: 'Application not found',
+        };
+      }
+
+      // Validate email format
+      if (!validateEmail(email)) {
+        return {
+          success: false,
+          message: 'Invalid email format',
+        };
+      }
+
+      // Check if email domain is allowed
+      if (!isEmailDomainAllowed(email)) {
+        return {
+          success: false,
+          message: 'Temporary email domains are not allowed',
+        };
+      }
+
+      // Check if email already exists in our DB
+      const existingApplication = await this.applicationService.getApplicationByEmail(email);
+
+      if (existingApplication && existingApplication.id !== application.id && existingApplication.isEmailVerified) {
+        return {
+          success: false,
+          message: 'Email is already in use',
+        };
+      }
+
+      // Send email OTP
+      const otpResult = await this.otpClient.sendOTP(email, OTP_CHANNELS.EMAIL);
+
+      if (!otpResult.success) {
+        return {
+          success: false,
+          message: otpResult.message || 'Failed to send OTP',
+        };
+      }
+
+      // Store OTP requestId in Redis for verification
+      await this.redisService.setWithExpiry(`otp_request:${email}`, otpResult.requestId!, 600); // 10 minutes
+
+      // Update application with email
+      const updatedApplication = await this.applicationService.updateApplication(application.id, {
+        email,
+        isEmailVerified: false,
+        currentStep: ONBOARDING_STEP.EMAIL_VERIFICATION,
+        nextStep: ONBOARDING_STEP.EMAIL_VERIFICATION,
+      });
+
+      if (!updatedApplication) {
+        return {
+          success: false,
+          message: 'Failed to update application',
+        };
+      }
+
+      // Update application in cache
+      await this.redisService.setWithExpiry(`application:${updatedApplication.id}`, JSON.stringify(updatedApplication), 604800); // 7 days
+
+      return {
+        success: true,
+        message: 'OTP for email verification has been sent successfully',
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          isEmailVerified: updatedApplication.isEmailVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+        },
+      };
+    } catch (error) {
+      console.error('Add email error:', error);
+
+      return {
+        success: false,
+        message: 'Failed to add email',
+      };
+    }
+  }
+
+  /**
+   * Verify email OTP
+   */
+  async verifyEmailOTP(token: string, email: string, otp: string): Promise<{ success: boolean; message: string; user?: any }> {
+    try {
+      // Decode token to get application ID
+      const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
+
+      let applicationId: string;
+      try {
+        const payload = jwtUtils.verifyToken(token);
+        applicationId = payload.applicationId;
+
+        if (!applicationId) {
+          return {
+            success: false,
+            message: 'Invalid token: application ID not found',
+          };
+        }
+      } catch {
+        return {
+          success: false,
+          message: 'Invalid or expired token',
+        };
+      }
+
+      // Get current application
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return {
+          success: false,
+          message: 'Application not found',
+        };
+      }
+
+      // Get OTP requestId from Redis
+      const requestId = await this.redisService.get(`otp_request:${email}`);
+
+      if (!requestId) {
+        return {
+          success: false,
+          message: 'OTP session expired or not found',
+        };
+      }
+
+      // Verify OTP using OTPClient
+      const verifyResult = await this.otpClient.verifyOTP(requestId, otp);
+
+      if (!verifyResult.verified) {
+        return {
+          success: false,
+          message: verifyResult.message,
+          ...(verifyResult.attemptsRemaining !== undefined && {
+            attemptsRemaining: verifyResult.attemptsRemaining,
+          }),
+        };
+      }
+
+      // Update application with email verified
+      const updatedApplication = await this.applicationService.updateApplication(application.id, {
+        email,
+        isEmailVerified: true,
+        currentStep: ONBOARDING_STEP.EMAIL_VERIFICATION,
+        nextStep: ONBOARDING_STEP.PAN_VERIFICATION,
+      });
+
+      if (!updatedApplication) {
+        return {
+          success: false,
+          message: 'Failed to update application',
+        };
+      }
+
+      // Update application in cache
+      await this.redisService.setWithExpiry(`application:${updatedApplication.id}`, JSON.stringify(updatedApplication), 604800); // 7 days
+
+      // Clean up OTP request data
+      await this.redisService.del(`otp_request:${email}`);
+
+      return {
+        success: true,
+        message: 'Email verified successfully',
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          isEmailVerified: updatedApplication.isEmailVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+        },
+      };
+    } catch (error) {
+      console.error('Verify email OTP error:', error);
+
+      return {
+        success: false,
+        message: 'Failed to verify email OTP',
       };
     }
   }

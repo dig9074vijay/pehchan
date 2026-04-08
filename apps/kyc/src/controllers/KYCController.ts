@@ -75,4 +75,32 @@ export class KYCController {
       throw error;
     }
   }
+
+  @Post('/add-email')
+  @HttpCode(200)
+  public async addEmail(@HeaderParam('authorization') token: string, @Body() body: { email: string }): Promise<any> {
+    try {
+      // Extract token from "Bearer <token>" format
+      const authToken = token?.replace('Bearer ', '') || '';
+      const result = await this.kycService.addEmail(authToken, body.email);
+
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  @Post('/verify-email')
+  @HttpCode(200)
+  public async verifyEmailOTP(@HeaderParam('authorization') token: string, @Body() body: { email: string; otp: string }): Promise<any> {
+    try {
+      // Extract token from "Bearer <token>" format
+      const authToken = token?.replace('Bearer ', '') || '';
+      const result = await this.kycService.verifyEmailOTP(authToken, body.email, body.otp);
+
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
 }
