@@ -95,6 +95,12 @@ export class Applications {
   @Column({ name: 'cvl_kra_data', type: 'jsonb', nullable: true })
   cvlKraData: any;
 
+  @Column({ name: 'ckyc_data', type: 'jsonb', nullable: true })
+  ckycData: any;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  category: string;
+
   @Column({ name: 'kra_fetch_status', type: 'varchar', length: 50, nullable: true })
   kraFetchStatus: string;
 

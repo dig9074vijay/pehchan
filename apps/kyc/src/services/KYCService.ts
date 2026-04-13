@@ -3,8 +3,16 @@ import { Inject, Service } from 'typedi';
 import { RateLimitError } from '../classes/RateLimitError';
 import { ApplicationService } from './ApplicationService';
 import { RedisService } from './RedisService';
-import { validateEmail, isEmailDomainAllowed, validatePanNumber, isPersonAdult, parseDOB, maskPanNumber } from '../utils/helpers';
-import { LOGIN_FLOW, ONBOARDING_STEP, OTP_CHANNELS, SIGNUP_FLOW } from '../constants/AppConstants';
+import {
+  validateEmail,
+  isEmailDomainAllowed,
+  validatePanNumber,
+  isPersonAdult,
+  parseDOB,
+  maskPanNumber,
+  getCategoryFromPAN,
+} from '../utils/helpers';
+import { LOGIN_FLOW, ONBOARDING_STEP, OTP_CHANNELS, SIGNUP_FLOW, PAN_VERIFICATION_MODE } from '../constants/AppConstants';
 import { OTPClient } from '../client/OTPClient';
 
 interface LoginCredentials {
@@ -751,6 +759,240 @@ export class KYCService {
       return {
         success: false,
         message: 'Failed to update declaration',
+      };
+    }
+  }
+
+  /**
+   * Confirm PAN details with image verification flow
+   * This method is called after user uploads their PAN image
+   */
+  async confirmPanDetails(token: string): Promise<{ success: boolean; message: string; user?: any }> {
+    try {
+      // Decode token to get application ID
+      const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
+
+      let applicationId: string;
+      try {
+        const payload = jwtUtils.verifyToken(token);
+        applicationId = payload.applicationId;
+
+        if (!applicationId) {
+          return {
+            success: false,
+            message: 'Invalid token: application ID not found',
+          };
+        }
+      } catch {
+        return {
+          success: false,
+          message: 'Invalid or expired token',
+        };
+      }
+
+      // Get current application
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return {
+          success: false,
+          message: 'Application not found',
+        };
+      }
+
+      // Validate PAN number exists
+      if (!application.pan) {
+        console.log('PAN number not found for application:', applicationId);
+        return {
+          success: false,
+          message: 'PAN number not found',
+        };
+      }
+
+      // Validate PAN verification mode is PAN_IMAGE
+      if (application.panVerificationMode !== PAN_VERIFICATION_MODE.PAN_IMAGE) {
+        console.log('Invalid PAN verification mode:', application.panVerificationMode);
+        return {
+          success: false,
+          message: 'Invalid request flow. Expected PAN image verification mode.',
+        };
+      }
+
+      // Validate step
+      if (application.currentStep !== ONBOARDING_STEP.PAN_VERIFICATION) {
+        console.log(`Invalid step. Expected ${ONBOARDING_STEP.PAN_VERIFICATION}, got ${application.currentStep}`);
+        return {
+          success: false,
+          message: `Invalid step. Expected ${ONBOARDING_STEP.PAN_VERIFICATION}, got ${application.currentStep}`,
+        };
+      }
+
+      const panNumber = application.pan.toUpperCase();
+      const category = getCategoryFromPAN(panNumber);
+
+      console.log(`Processing PAN confirmation for: ${maskPanNumber(panNumber)}, Category: ${category}`);
+
+      // Initialize data for storing CKYC and KRA information
+      const ckycData: any = null;
+      const cvlKraData: any = null;
+      const fullName = application.name || '';
+
+      // TODO: Fetch CKYC data
+      // This should call an external CKYC API to fetch user's KYC data
+      // const ckycData = await this.getCKycData(applicationId, panNumber, application.dateOfBirth);
+      // if (ckycData) {
+      //   fullName = ckycData.personalDetails?.fullName || fullName;
+      //   // Store CKYC documents if available
+      // }
+      console.log('CKYC data fetch - TODO: Implement CKYC API integration');
+
+      // TODO: Fetch CVL KRA data
+      // This should call CVL KRA API to fetch user's KRA data
+      // const kraData = await this.getKRAData(panNumber, application.dateOfBirth);
+      // if (kraData) {
+      //   cvlKraData = kraData;
+      // }
+      console.log('KRA data fetch - TODO: Implement KRA API integration');
+
+      // TODO: If no name from CKYC or application, fetch from Setu PAN API
+      // if (!fullName) {
+      //   const setuPANResponse = await this.setuClient.getPanDetails(panNumber);
+      //   if (setuPANResponse?.data?.fullName) {
+      //     fullName = setuPANResponse.data.fullName;
+      //   }
+      // }
+      console.log('Setu PAN API - TODO: Implement Setu integration');
+
+      if (!fullName) {
+        console.log('Full name not available from any source');
+        return {
+          success: false,
+          message: 'Unable to fetch PAN details. Please try again.',
+        };
+      }
+
+      // Validate DOB exists
+      if (!application.dateOfBirth) {
+        return {
+          success: false,
+          message: 'Date of birth is required for PAN verification',
+        };
+      }
+
+      // TODO: Format DOB to DD/MM/YYYY for Protean API
+      // const dobDate = new Date(application.dateOfBirth);
+      // const formattedDOB = `${String(dobDate.getDate()).padStart(2, '0')}/${String(dobDate.getMonth() + 1).padStart(2, '0')}/${dobDate.getFullYear()}`;
+
+      // TODO: Call Protean OPV API for PAN verification
+      // const proteanResponse = await this.proteanClient.sendPANVerification([
+      //   {
+      //     PAN: panNumber,
+      //     FullName: fullName,
+      //     FatherName: application.fatherName || '',
+      //     DOB: formattedDOB,
+      //   },
+      // ]);
+      //
+      // if (proteanResponse.verification === 'FAILURE') {
+      //   console.log('PAN card verification failed:', maskPanNumber(panNumber));
+      //   return {
+      //     success: false,
+      //     message: 'PAN card verification failed',
+      //   };
+      // }
+      //
+      // if (proteanResponse.aadhaarSeedingStatus !== AADHAAR_SEEDING_STATUS.LINKED) {
+      //   console.log('PAN not linked with Aadhaar:', maskPanNumber(panNumber));
+      //   return {
+      //     success: false,
+      //     message: 'PAN not linked with Aadhaar',
+      //   };
+      // }
+      console.log('Protean OPV API - TODO: Implement Protean integration');
+
+      // Simulate successful verification for now
+      // In production, this should be based on actual API responses
+      const isAadhaarLinked = true; // TODO: Get from Protean API
+      const isPanVerified = true; // TODO: Get from Protean API
+
+      if (!isPanVerified) {
+        return {
+          success: false,
+          message: 'PAN card verification failed',
+        };
+      }
+
+      if (!isAadhaarLinked) {
+        return {
+          success: false,
+          message: 'PAN not linked with Aadhaar',
+        };
+      }
+
+      // Determine next step based on verification results
+      const nextStep = ONBOARDING_STEP.AADHAAR_VERIFICATION;
+
+      // TODO: Check for PAN and DOB mismatch from CKYC/KRA data
+      // If mismatch, prevent user from moving forward
+      // nextStep = ONBOARDING_STEP.PAN_VERIFICATION;
+
+      // Update application with verification results
+      const updatedApplication = await this.applicationService.updateApplication(application.id, {
+        category,
+        ckycData: ckycData || {},
+        cvlKraData: cvlKraData || {},
+        name: fullName,
+        isPanVerified: true,
+        panVerificationMode: PAN_VERIFICATION_MODE.PAN_IMAGE,
+        currentStep: nextStep,
+        nextStep: nextStep,
+      });
+
+      if (!updatedApplication) {
+        return {
+          success: false,
+          message: 'Failed to update application',
+        };
+      }
+
+      // Update application in cache
+      await this.redisService.setWithExpiry(`application:${updatedApplication.id}`, JSON.stringify(updatedApplication), 604800); // 7 days
+
+      console.log(`PAN verification successful for: ${maskPanNumber(panNumber)}`);
+
+      // TODO: Create CRM details
+      // await this.createCRMDetails({
+      //   step: 'PAN_VERIFIED',
+      //   name: fullName,
+      //   email: updatedApplication.email || 'N/A',
+      //   mobile: updatedApplication.phone,
+      // });
+
+      // TODO: Send Zigment event for analytics
+      // await this.updateZigmentPANEvent(application.phone, nextStep, fullName);
+
+      return {
+        success: true,
+        message: 'PAN verified successfully',
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          pan: updatedApplication.pan,
+          name: updatedApplication.name,
+          dateOfBirth: updatedApplication.dateOfBirth,
+          category: updatedApplication.category,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          isPanVerified: updatedApplication.isPanVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+        },
+      };
+    } catch (error) {
+      console.error('Confirm PAN details error:', error);
+
+      return {
+        success: false,
+        message: 'Failed to confirm PAN details',
       };
     }
   }

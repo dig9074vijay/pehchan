@@ -106,3 +106,39 @@ export function parseDOB(dob: string): Date | null {
     return null;
   }
 }
+
+/**
+ * Get category from PAN number
+ * Fourth character of PAN indicates the category:
+ * P - Individual
+ * C - Company
+ * H - HUF (Hindu Undivided Family)
+ * F - Firm
+ * A - AOP (Association of Persons)
+ * T - Trust
+ * B - BOI (Body of Individuals)
+ * L - Local Authority
+ * J - Artificial Juridical Person
+ * G - Government
+ */
+export function getCategoryFromPAN(pan: string): string {
+  if (!pan || pan.length < 4) {
+    return 'UNKNOWN';
+  }
+
+  const categoryChar = pan.charAt(3).toUpperCase();
+  const categoryMap: { [key: string]: string } = {
+    P: 'INDIVIDUAL',
+    C: 'COMPANY',
+    H: 'HUF',
+    F: 'FIRM',
+    A: 'AOP',
+    T: 'TRUST',
+    B: 'BOI',
+    L: 'LOCAL_AUTHORITY',
+    J: 'ARTIFICIAL_JURIDICAL_PERSON',
+    G: 'GOVERNMENT',
+  };
+
+  return categoryMap[categoryChar] || 'UNKNOWN';
+}

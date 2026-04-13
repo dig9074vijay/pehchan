@@ -31,3 +31,14 @@ export const ONBOARDING_STEP = {
   USER_SETUP: 'user_setup',
   COMPLETED: 'completed',
 } as const;
+
+export const PAN_VERIFICATION_MODE = {
+  PAN_NUMBER: 'pan_number',
+  PAN_IMAGE: 'pan_image',
+} as const;
+
+export const AADHAAR_SEEDING_STATUS = {
+  LINKED: 'LINKED',
+  NOT_LINKED: 'NOT_LINKED',
+  UNKNOWN: 'UNKNOWN',
+} as const;

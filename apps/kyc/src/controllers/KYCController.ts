@@ -121,6 +121,20 @@ export class KYCController {
     }
   }
 
+  @Post('/confirm-pan')
+  @HttpCode(200)
+  public async confirmPanDetails(@HeaderParam('authorization') token: string): Promise<any> {
+    try {
+      // Extract token from "Bearer <token>" format
+      const authToken = token?.replace('Bearer ', '') || '';
+      const result = await this.kycService.confirmPanDetails(authToken);
+
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
   @Post('/declaration')
   @HttpCode(200)
   public async updateDeclaration(
