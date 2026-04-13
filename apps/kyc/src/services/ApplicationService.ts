@@ -18,6 +18,10 @@ export class ApplicationService {
     return await this.applicationRepository.findByEmail(email);
   }
 
+  async getApplicationByPan(pan: string): Promise<Applications | null> {
+    return await this.applicationRepository.findByPan(pan);
+  }
+
   async createApplication(data: Partial<Applications>): Promise<Applications> {
     return await this.applicationRepository.create(data);
   }

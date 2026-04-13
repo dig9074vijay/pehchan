@@ -103,4 +103,21 @@ export class KYCController {
       throw error;
     }
   }
+
+  @Post('/pan-number')
+  @HttpCode(200)
+  public async verifyPanNumber(
+    @HeaderParam('authorization') token: string,
+    @Body() body: { panNumber: string; dob: string; fullName?: string }
+  ): Promise<any> {
+    try {
+      // Extract token from "Bearer <token>" format
+      const authToken = token?.replace('Bearer ', '') || '';
+      const result = await this.kycService.verifyPanNumber(authToken, body.panNumber, body.dob, body.fullName);
+
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
 }

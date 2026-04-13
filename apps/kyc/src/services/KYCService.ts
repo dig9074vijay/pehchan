@@ -3,7 +3,7 @@ import { Inject, Service } from 'typedi';
 import { RateLimitError } from '../classes/RateLimitError';
 import { ApplicationService } from './ApplicationService';
 import { RedisService } from './RedisService';
-import { validateEmail, isEmailDomainAllowed } from '../utils/helpers';
+import { validateEmail, isEmailDomainAllowed, validatePanNumber, isPersonAdult, parseDOB, maskPanNumber } from '../utils/helpers';
 import { LOGIN_FLOW, ONBOARDING_STEP, OTP_CHANNELS, SIGNUP_FLOW } from '../constants/AppConstants';
 import { OTPClient } from '../client/OTPClient';
 
@@ -503,6 +503,149 @@ export class KYCService {
       return {
         success: false,
         message: 'Failed to verify email OTP',
+      };
+    }
+  }
+
+  /**
+   * Verify PAN number and DOB
+   */
+  async verifyPanNumber(
+    token: string,
+    panNumber: string,
+    dob: string,
+    fullName?: string
+  ): Promise<{ success: boolean; message: string; user?: any }> {
+    try {
+      // Decode token to get application ID
+      const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
+
+      let applicationId: string;
+      try {
+        const payload = jwtUtils.verifyToken(token);
+        applicationId = payload.applicationId;
+
+        if (!applicationId) {
+          return {
+            success: false,
+            message: 'Invalid token: application ID not found',
+          };
+        }
+      } catch {
+        return {
+          success: false,
+          message: 'Invalid or expired token',
+        };
+      }
+
+      // Get current application
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return {
+          success: false,
+          message: 'Application not found',
+        };
+      }
+
+      // Validate step
+      if (application.currentStep !== ONBOARDING_STEP.EMAIL_VERIFICATION && application.currentStep !== ONBOARDING_STEP.PAN_VERIFICATION) {
+        return {
+          success: false,
+          message: `Invalid step. Expected ${ONBOARDING_STEP.PAN_VERIFICATION}, got ${application.currentStep}`,
+        };
+      }
+
+      // Normalize and validate PAN number
+      const normalizedPan = panNumber.toUpperCase().trim();
+      if (!validatePanNumber(normalizedPan)) {
+        console.log(`Invalid PAN number format: ${maskPanNumber(normalizedPan)}`);
+        return {
+          success: false,
+          message: 'Invalid PAN number format',
+        };
+      }
+
+      console.log(`Verifying PAN: ${maskPanNumber(normalizedPan)}`);
+
+      // Check PAN uniqueness
+      const existingApplication = await this.applicationService.getApplicationByPan(normalizedPan);
+
+      if (existingApplication && existingApplication.id !== application.id) {
+        console.log(`PAN number already in use: ${maskPanNumber(normalizedPan)}`);
+        return {
+          success: false,
+          message: 'PAN number is already linked with another account',
+        };
+      }
+
+      // Validate age (18+)
+      if (!isPersonAdult(dob)) {
+        console.log(`Applicant is not 18+ years old`);
+        return {
+          success: false,
+          message: 'Currently we only support applicants above 18 years of age',
+        };
+      }
+
+      // Parse DOB to Date object
+      const dobDate = parseDOB(dob);
+      if (!dobDate) {
+        return {
+          success: false,
+          message: 'Invalid date of birth format. Expected DD/MM/YYYY',
+        };
+      }
+
+      // TODO: Add external API integrations here:
+      // - CKYC data fetch
+      // - KRA data fetch
+      // - Setu PAN verification
+      // - Protean OPV verification
+      // - Check Aadhaar linking status
+
+      // For now, we'll just update the application with the provided data
+      const updatedApplication = await this.applicationService.updateApplication(application.id, {
+        pan: normalizedPan,
+        name: fullName || application.name,
+        dateOfBirth: dobDate,
+        isPanVerified: true,
+        panVerificationMode: 'pan_number',
+        currentStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
+        nextStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
+      });
+
+      if (!updatedApplication) {
+        return {
+          success: false,
+          message: 'Failed to update application',
+        };
+      }
+
+      // Update application in cache
+      await this.redisService.setWithExpiry(`application:${updatedApplication.id}`, JSON.stringify(updatedApplication), 604800); // 7 days
+
+      return {
+        success: true,
+        message: 'PAN verified successfully',
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          pan: updatedApplication.pan,
+          name: updatedApplication.name,
+          dateOfBirth: updatedApplication.dateOfBirth,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          isPanVerified: updatedApplication.isPanVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+        },
+      };
+    } catch (error) {
+      console.error('Verify PAN number error:', error);
+
+      return {
+        success: false,
+        message: 'Failed to verify PAN number',
       };
     }
   }
