@@ -649,4 +649,109 @@ export class KYCService {
       };
     }
   }
+
+  /**
+   * Update declaration details
+   */
+  async updateDeclaration(
+    token: string,
+    declaration: { politicallyExposed: boolean; nri: boolean }
+  ): Promise<{ success: boolean; message: string; user?: any }> {
+    try {
+      // Decode token to get application ID
+      const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
+
+      let applicationId: string;
+      try {
+        const payload = jwtUtils.verifyToken(token);
+        applicationId = payload.applicationId;
+
+        if (!applicationId) {
+          return {
+            success: false,
+            message: 'Invalid token: application ID not found',
+          };
+        }
+      } catch {
+        return {
+          success: false,
+          message: 'Invalid or expired token',
+        };
+      }
+
+      // Get current application
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return {
+          success: false,
+          message: 'Application not found',
+        };
+      }
+
+      // Validate step
+      if (application.currentStep !== ONBOARDING_STEP.DECLARATION) {
+        return {
+          success: false,
+          message: `Invalid step. Expected ${ONBOARDING_STEP.DECLARATION}, got ${application.currentStep}`,
+        };
+      }
+
+      // Set default values
+      const contractNotePreference = 'electronic';
+      const regulatoryActions = 'false';
+      const settlementTimeFrame = '90';
+
+      // Determine nationality based on NRI flag
+      const nationality = declaration.nri ? 'NRI' : 'INDIAN';
+
+      // Update application with declaration details
+      const updatedApplication = await this.applicationService.updateApplication(application.id, {
+        politicallyExposed: declaration.politicallyExposed,
+        nonResidentialIndian: declaration.nri,
+        nationality: nationality,
+        contractNotePreference: contractNotePreference,
+        regulatoryActions: regulatoryActions,
+        settlementTimeFrame: settlementTimeFrame,
+        currentStep: ONBOARDING_STEP.SIGNATURE,
+        nextStep: ONBOARDING_STEP.SIGNATURE,
+      });
+
+      if (!updatedApplication) {
+        return {
+          success: false,
+          message: 'Failed to update declaration',
+        };
+      }
+
+      // Update application in cache
+      await this.redisService.setWithExpiry(`application:${updatedApplication.id}`, JSON.stringify(updatedApplication), 604800); // 7 days
+
+      return {
+        success: true,
+        message: 'Details updated successfully',
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          pan: updatedApplication.pan,
+          name: updatedApplication.name,
+          dateOfBirth: updatedApplication.dateOfBirth,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          politicallyExposed: updatedApplication.politicallyExposed,
+          nonResidentialIndian: updatedApplication.nonResidentialIndian,
+          nationality: updatedApplication.nationality,
+          contractNotePreference: updatedApplication.contractNotePreference,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+        },
+      };
+    } catch (error) {
+      console.error('Update declaration error:', error);
+
+      return {
+        success: false,
+        message: 'Failed to update declaration',
+      };
+    }
+  }
 }

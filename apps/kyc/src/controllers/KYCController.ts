@@ -120,4 +120,21 @@ export class KYCController {
       throw error;
     }
   }
+
+  @Post('/declaration')
+  @HttpCode(200)
+  public async updateDeclaration(
+    @HeaderParam('authorization') token: string,
+    @Body() body: { politicallyExposed: boolean; nri: boolean }
+  ): Promise<any> {
+    try {
+      // Extract token from "Bearer <token>" format
+      const authToken = token?.replace('Bearer ', '') || '';
+      const result = await this.kycService.updateDeclaration(authToken, body);
+
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
 }
