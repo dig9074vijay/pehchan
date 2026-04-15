@@ -30,7 +30,13 @@ export const ONBOARDING_STEP = {
   MODIFICATION: 'modification',
   USER_SETUP: 'user_setup',
   COMPLETED: 'completed',
-} as const;
+};
+
+export const WORKFLOW_TYPE = {
+  SELFIE: 'SELFIE',
+  SEBI: 'SEBI',
+  AADHAAR: 'AADHAAR',
+};
 
 export const PAN_VERIFICATION_MODE = {
   PAN_NUMBER: 'pan_number',

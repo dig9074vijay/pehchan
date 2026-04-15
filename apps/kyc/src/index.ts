@@ -1,11 +1,19 @@
 import 'reflect-metadata';
 import 'dotenv/config';
 import express from 'express';
-import { createExpressServer, useContainer } from 'routing-controllers';
+import { useExpressServer, useContainer } from 'routing-controllers';
 import { Container } from 'typedi';
 import http from 'http';
 import process from 'process';
+import multer from 'multer';
 import { KYCController } from './controllers/KYCController';
+import { OnboardingController } from './controllers/OnboardingController';
+import { UtilityController } from './controllers/UtilityController';
+import { EmployeeController } from './controllers/EmployeeController';
+import { ReKYCController } from './controllers/ReKYCController';
+import { AdminController } from './controllers/AdminController';
+import { AnalyticsController } from './controllers/AnalyticsController';
+import { InternalController } from './controllers/InternalController';
 import { RateLimitErrorHandler } from './middlewares/RateLimitErrorHandler';
 import { RedisService } from './services/RedisService';
 import { ORMConnectionManager } from './repository/ORMConnectionManager';
@@ -22,14 +30,33 @@ export class ApplicationServer {
     redisService.initialize();
     console.log('Redis service initialized');
 
-    const app: express.Application = createExpressServer({
+    // Configure multer for file uploads
+    const upload = multer({ storage: multer.memoryStorage() });
+
+    // Create Express app first
+    const app: express.Application = express();
+
+    // Add multer middleware BEFORE routing-controllers registers routes
+    app.use(upload.any());
+
+    // Now configure routing-controllers with the existing app
+    useExpressServer(app, {
       cors: {
         origin: [],
         methods: 'GET,POST,PATCH',
         credentials: true,
       },
       routePrefix: '/onboarding',
-      controllers: [KYCController],
+      controllers: [
+        KYCController,
+        OnboardingController,
+        UtilityController,
+        EmployeeController,
+        ReKYCController,
+        AdminController,
+        AnalyticsController,
+        InternalController,
+      ],
       middlewares: [RateLimitErrorHandler],
       defaultErrorHandler: false,
     });

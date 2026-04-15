@@ -26,6 +26,9 @@ export class Applications {
   @Column({ type: 'varchar', length: 255, nullable: true })
   name: string;
 
+  @Column({ name: 'full_name', type: 'varchar', length: 255, nullable: true })
+  fullName: string;
+
   @Column({ name: 'date_of_birth', type: 'date', nullable: true })
   dateOfBirth: Date;
 
@@ -155,6 +158,15 @@ export class Applications {
   @Column({ name: 'e_sign_attempt', type: 'int', default: 0 })
   eSignAttempt: number;
 
+  @Column({ name: 'bank_account_number', type: 'varchar', length: 50, nullable: true })
+  bankAccountNumber: string;
+
+  @Column({ name: 'bank_ifsc_code', type: 'varchar', length: 11, nullable: true })
+  bankIfscCode: string;
+
+  @Column({ name: 'bank_branch', type: 'varchar', length: 255, nullable: true })
+  bankBranch: string;
+
   @Column({ name: 'bank_verification_attempts', type: 'int', default: 0 })
   bankVerificationAttempts: number;
 
@@ -170,8 +182,105 @@ export class Applications {
   @Column({ name: 'rpd_created_at', type: 'timestamp', nullable: true })
   rpdCreatedAt: Date;
 
+  @Column({ name: 'rpd_approved_at', type: 'timestamp', nullable: true })
+  rpdApprovedAt: Date;
+
   @Column({ name: 'location_captured_at', type: 'timestamp', nullable: true })
   locationCapturedAt: Date;
+
+  @Column({ name: 'ip_address', type: 'varchar', length: 50, nullable: true })
+  ipAddress: string;
+
+  @Column({ name: 'display_name', type: 'varchar', length: 255, nullable: true })
+  displayName: string;
+
+  @Column({ name: 'aadhaar_number', type: 'varchar', length: 4, nullable: true })
+  aadhaarNumber: string;
+
+  @Column({ name: 'signature_uploaded', type: 'boolean', default: false })
+  signatureUploaded: boolean;
+
+  @Column({ name: 'signature', type: 'text', nullable: true })
+  signature: string;
+
+  @Column({ name: 'face_match_score', type: 'decimal', precision: 5, scale: 2, nullable: true })
+  faceMatchScore: number;
+
+  @Column({ name: 'bank_name_match_score', type: 'decimal', precision: 5, scale: 2, nullable: true })
+  bankNameMatchScore: number;
+
+  @Column({ name: 'setu_consent_id', type: 'varchar', length: 255, nullable: true })
+  setuConsentId: string;
+
+  @Column({ name: 'setu_data_fetch_id', type: 'varchar', length: 255, nullable: true })
+  setuDataFetchId: string;
+
+  @Column({ name: 'setu_data_fetch_status', type: 'varchar', length: 50, nullable: true })
+  setuDataFetchStatus: string;
+
+  @Column({ name: 'setu_failure_reason', type: 'text', nullable: true })
+  setuFailureReason: string;
+
+  @Column({ name: 'e_signature_id', type: 'varchar', length: 255, nullable: true })
+  eSignatureId: string;
+
+  @Column({ name: 'e_signature_completed', type: 'boolean', default: false })
+  eSignatureCompleted: boolean;
+
+  @Column({ name: 'kra_signature_id', type: 'varchar', length: 255, nullable: true })
+  kraSignatureId: string;
+
+  @Column({ name: 'dp_id', type: 'varchar', length: 50, nullable: true })
+  dpId: string;
+
+  @Column({ name: 'e_stamp_id', type: 'varchar', length: 100, nullable: true })
+  eStampId: string;
+
+  @Column({ name: 'nominees', type: 'jsonb', nullable: true, default: () => "'[]'" })
+  nominees: any[];
+
+  @Column({ name: 'workflow_data', type: 'jsonb', nullable: true, default: () => "'{}'" })
+  workflowData: any;
+
+  // Additional fields for employee and admin operations
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  ucc: string;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  exchange: string;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  status: string;
+
+  @Column({ name: 'rejection_reason', type: 'text', nullable: true })
+  rejectionReason: string;
+
+  @Column({ name: 'rejection_comments', type: 'text', nullable: true })
+  rejectionComments: string;
+
+  @Column({ name: 'closure_date', type: 'timestamp', nullable: true })
+  closureDate: Date;
+
+  @Column({ name: 'closure_reason', type: 'text', nullable: true })
+  closureReason: string;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  income: string;
+
+  @Column({ name: 'kra_data', type: 'jsonb', nullable: true })
+  kraData: string;
+
+  @Column({ name: 'e_sign_attempts', type: 'integer', default: 0 })
+  eSignAttempts: number;
+
+  @Column({ name: 'income_proof_rekyc_date', type: 'timestamp', nullable: true })
+  incomeProofReKYCDate: Date;
+
+  @Column({ name: 'income_proof_rekyc_document', type: 'varchar', length: 500, nullable: true })
+  incomeProofReKYCDocument: string;
+
+  @Column({ name: 'income_no_change_consent', type: 'boolean', default: false })
+  incomeNoChangeConsent: boolean;
 
   @Column({ name: 'verified_at', type: 'timestamp', nullable: true })
   verifiedAt: Date;

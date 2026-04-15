@@ -59,4 +59,26 @@ export class ApplicationService {
   async deleteApplication(id: string): Promise<boolean> {
     return await this.applicationRepository.softDelete(id);
   }
+
+  // Helper methods for webhook/internal lookups
+  async findBySetuConsentId(consentId: string): Promise<Applications | null> {
+    // In production, add index on setuConsentId column
+    return await this.applicationRepository.findByField('setuConsentId', consentId);
+  }
+
+  async findBySetuDataFetchId(sessionId: string): Promise<Applications | null> {
+    return await this.applicationRepository.findByField('setuDataFetchId', sessionId);
+  }
+
+  async findByRPDId(rpdId: string): Promise<Applications | null> {
+    return await this.applicationRepository.findByField('rpdId', rpdId);
+  }
+
+  async findByPAN(pan: string): Promise<Applications | null> {
+    return await this.applicationRepository.findByPan(pan);
+  }
+
+  async findByMobile(mobile: string): Promise<Applications | null> {
+    return await this.applicationRepository.findByPhone(mobile);
+  }
 }

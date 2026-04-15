@@ -87,4 +87,11 @@ export class ApplicationRepository implements IApplicationRepository {
     const result = await this.repository.softDelete(id);
     return (result.affected ?? 0) > 0;
   }
+
+  async findByField(fieldName: string, value: any): Promise<Applications | null> {
+    return await this.repository.findOne({
+      where: { [fieldName]: value } as any,
+      order: { createdAt: 'DESC' },
+    });
+  }
 }

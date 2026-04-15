@@ -61,11 +61,11 @@ export class KYCService {
 
       if (shouldCreateNewApplication) {
         const flowContext = { flow: SIGNUP_FLOW };
-        this.redisService.setWithExpiry(`flow_context:${mobile}`, JSON.stringify(flowContext), 300); // Store flow context for 5 minutes
+        await this.redisService.setWithExpiry(`flow_context:${mobile}`, JSON.stringify(flowContext), 300); // Store flow context for 5 minutes
       } else {
         const id = application!.id;
         const flowContext = { id, flow: LOGIN_FLOW };
-        this.redisService.setWithExpiry(`flow_context:${mobile}`, JSON.stringify(flowContext), 300); // Store flow context for 5 minutes
+        await this.redisService.setWithExpiry(`flow_context:${mobile}`, JSON.stringify(flowContext), 300); // Store flow context for 5 minutes
       }
 
       // Send OTP to user's phone
@@ -808,7 +808,7 @@ export class KYCService {
         };
       }
 
-      // Validate PAN verification mode is PAN_IMAGE
+      // Validate PAN verification mode is IMAGE
       if (application.panVerificationMode !== PAN_VERIFICATION_MODE.PAN_IMAGE) {
         console.log('Invalid PAN verification mode:', application.panVerificationMode);
         return {
