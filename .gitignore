@@ -69,3 +69,4 @@ test/types/index.js
 dist
 
 *.env
+kyc-frontend/

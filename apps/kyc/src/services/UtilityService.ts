@@ -67,7 +67,7 @@ export class UtilityService {
         // Try to find bank by IFSC prefix
         const bankCode = ifscCode.substring(0, 4);
         const bank = await this.bankRepository.findByCode(bankCode);
-
+        console.log('>>>abk', bankCode, bank);
         if (!bank) {
           return { success: false, message: 'Invalid IFSC code', data: { valid: false } };
         }

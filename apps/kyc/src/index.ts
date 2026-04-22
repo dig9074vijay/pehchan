@@ -6,6 +6,8 @@ import { Container } from 'typedi';
 import http from 'http';
 import process from 'process';
 import multer from 'multer';
+import swaggerUi from 'swagger-ui-express';
+import { swaggerSpec } from './config/swagger';
 import { KYCController } from './controllers/KYCController';
 import { OnboardingController } from './controllers/OnboardingController';
 import { UtilityController } from './controllers/UtilityController';
@@ -36,6 +38,22 @@ export class ApplicationServer {
     // Create Express app first
     const app: express.Application = express();
 
+    // Swagger UI setup
+    app.use(
+      '/api-docs',
+      swaggerUi.serve,
+      swaggerUi.setup(swaggerSpec, {
+        customCss: '.swagger-ui .topbar { display: none }',
+        customSiteTitle: 'Pehchan KYC API Documentation',
+      })
+    );
+
+    // Swagger JSON endpoint
+    app.get('/api-docs.json', (_req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.send(swaggerSpec);
+    });
+
     // Add multer middleware BEFORE routing-controllers registers routes
     app.use(upload.any());
 
@@ -64,6 +82,8 @@ export class ApplicationServer {
     const appPort = process.env.APP_PORT || 3000;
     const server = app.listen(appPort, function () {
       console.log(`App is listening on port ${appPort}`);
+      console.log(`📚 Swagger API Documentation: http://localhost:${appPort}/api-docs`);
+      console.log(`📄 Swagger JSON: http://localhost:${appPort}/api-docs.json`);
     });
 
     server.keepAliveTimeout = Number(61 * 1000);

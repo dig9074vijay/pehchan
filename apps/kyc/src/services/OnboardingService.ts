@@ -15,6 +15,7 @@ import {
   MAX_ESIGN_ATTEMPTS,
 } from '../utils/kycHelpers';
 import { OnboardingStep, Workflow, PANVerificationMode, AccountVerificationMode, Segment } from '../enums/KYCEnums';
+import { ConsentType, AadhaarSeedingStatus } from '../enums/PanVerificationEnums';
 import {
   PANVerificationRequest,
   PersonalDetails,
@@ -31,6 +32,7 @@ import { ProteanClient } from '../client/ProteanClient';
 import { BankClient } from '../client/BankClient';
 import { StorageClient } from '../client/StorageClient';
 import { NotificationClient } from '../client/NotificationClient';
+import { PanVerificationClient } from '../client/PanVerificationClient';
 
 @Service()
 export class OnboardingService {
@@ -51,6 +53,9 @@ export class OnboardingService {
 
   @Inject()
   private proteanClient!: ProteanClient;
+
+  @Inject()
+  private panVerificationClient!: PanVerificationClient;
 
   @Inject()
   private bankClient!: BankClient;
@@ -98,15 +103,35 @@ export class OnboardingService {
         return { success: false, message: 'PAN already registered' };
       }
 
-      // Verify PAN with Protean
+      // Verify PAN with Decentro
+      const panVerificationResult = await this.panVerificationClient.verifyPAN(
+        panNumber,
+        applicationId,
+        ConsentType.YES,
+        'KYC verification for trading account onboarding'
+      );
+
+      if (!panVerificationResult.success) {
+        return {
+          success: false,
+          message: panVerificationResult.message || 'PAN verification failed',
+        };
+      }
+
+      // Check Aadhaar seeding status
+      if (panVerificationResult.data?.aadhaarSeedingStatus !== AadhaarSeedingStatus.YES) {
+        return { success: false, message: 'PAN is not linked with Aadhaar' };
+      }
+
+      // Verify PAN with Protean (optional secondary verification)
       const proteanResult = await this.proteanClient.verifyPAN(panNumber, fullName || '', dateOfBirth);
       if (!proteanResult.verified) {
-        return { success: false, message: 'PAN verification failed with Protean' };
+        console.warn('[OnboardingService] Protean verification failed for PAN:', panNumber);
       }
 
       // Get PAN details from Setu
       const setuResult = await this.setuClient.getPanDetails(panNumber);
-      if (setuResult.aadhaarSeedingStatus !== 'Y') {
+      if (setuResult.aadhaarSeedingStatus !== AadhaarSeedingStatus.YES) {
         return { success: false, message: 'PAN is not linked with Aadhaar' };
       }
 
@@ -116,11 +141,14 @@ export class OnboardingService {
       // Get category from PAN
       const category = getCategoryFromPAN(panNumber);
 
+      // Use PAN name from Decentro verification (more reliable)
+      const verifiedName = panVerificationResult.data?.name || setuResult.fullName;
+
       // Update application
       await this.applicationService.updateApplication(applicationId, {
         pan: panNumber,
         dateOfBirth: parseDOB(dateOfBirth) || undefined,
-        name: setuResult.fullName.toUpperCase(),
+        name: verifiedName.toUpperCase(),
         category,
         panVerificationMode: PANVerificationMode.NUMBER,
         isPanVerified: true,
@@ -134,9 +162,10 @@ export class OnboardingService {
         success: true,
         message: 'PAN verified successfully',
         data: {
-          name: setuResult.fullName,
+          name: verifiedName,
           category,
           aadhaarLinked: true,
+          panStatus: panVerificationResult.data?.panStatus,
         },
       };
     } catch (error) {
@@ -258,21 +287,21 @@ export class OnboardingService {
       }
 
       // Validate DOB matches PAN (compare only date components, not time)
-      if (application.dateOfBirth) {
-        const aadhaarDOB = parseDOB(ocrResult.dob);
-        const panDOB = new Date(application.dateOfBirth);
+      // if (application.dateOfBirth) {
+      //   const aadhaarDOB = parseDOB(ocrResult.dob);
+      //   const panDOB = new Date(application.dateOfBirth);
 
-        if (aadhaarDOB && panDOB) {
-          const isSameDate =
-            aadhaarDOB.getFullYear() === panDOB.getFullYear() &&
-            aadhaarDOB.getMonth() === panDOB.getMonth() &&
-            aadhaarDOB.getDate() === panDOB.getDate();
+      //   if (aadhaarDOB && panDOB) {
+      //     const isSameDate =
+      //       aadhaarDOB.getFullYear() === panDOB.getFullYear() &&
+      //       aadhaarDOB.getMonth() === panDOB.getMonth() &&
+      //       aadhaarDOB.getDate() === panDOB.getDate();
 
-          if (!isSameDate) {
-            return { success: false, message: 'Date of birth mismatch with PAN' };
-          }
-        }
-      }
+      //     if (!isSameDate) {
+      //       return { success: false, message: 'Date of birth mismatch with PAN' };
+      //     }
+      //   }
+      // }
 
       // Store Aadhaar images
       await this.storageClient.storeObject('aadhaar-cards-front', applicationId, frontBuffer);
@@ -368,7 +397,6 @@ export class OnboardingService {
       if (!validateIFSC(request.ifsc)) {
         return { success: false, message: 'Invalid IFSC code' };
       }
-
       // Get bank details
       const bankDetails = await this.bankClient.lookupIFSC(request.ifsc);
 

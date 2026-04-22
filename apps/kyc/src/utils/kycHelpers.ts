@@ -131,6 +131,7 @@ export function isEmailDomainAllowed(email: string): boolean {
 }
 
 export function calculateFuzzyMatch(str1: string, str2: string): number {
+  console.log('>>>fuzzy', str1, str2);
   const clean1 = str1.toLowerCase().replace(/[^a-z]/g, '');
   const clean2 = str2.toLowerCase().replace(/[^a-z]/g, '');
 

@@ -5,6 +5,8 @@ import { NotificationClient } from '../client/NotificationClient';
 import { OTPClient } from '../client/OTPClient';
 import { StorageClient } from '../client/StorageClient';
 import { KRAClient } from '../client/KRAClient';
+import { SQSClient } from '../client/SQSClient';
+import { BackofficeClient } from '../client/BackofficeClient';
 import { EmployeeRepository } from '../repository/EmployeeRepository';
 import JWTUtils from '../../../../packages/jwt-utils/dist/index';
 
@@ -27,6 +29,12 @@ export class EmployeeService {
 
   @Inject()
   private kraClient!: KRAClient;
+
+  @Inject()
+  private sqsClient!: SQSClient;
+
+  @Inject()
+  private backofficeClient!: BackofficeClient; // Reserved for future backoffice consumer updates
 
   @Inject()
   private employeeRepository!: EmployeeRepository;
@@ -160,6 +168,27 @@ export class EmployeeService {
           currentStep: application.nextStep,
         });
 
+        // Check if application is now approved and can proceed to account creation
+        // Based on Go service logic: canPushForFurtherProcessing()
+        const isApproved = this.canPushForFurtherProcessing(application);
+        const environment = process.env.NODE_ENV || 'development';
+        const hasBackoffice = this.hasBackofficeIntegration();
+
+        if ((isApproved || environment !== 'production') && body.action !== 'reject' && hasBackoffice) {
+          // Send to DP registration queue
+          const dpQueueUrl = process.env.SQS_DP_REGISTRATION_QUEUE_URL || '';
+
+          if (dpQueueUrl) {
+            try {
+              await this.sqsClient.sendMessageToQueue(dpQueueUrl, applicationId);
+              console.log('[EmployeeService] Application sent to DP registration queue:', applicationId);
+            } catch (sqsError) {
+              console.error('[EmployeeService] Failed to send to SQS:', sqsError);
+              // Continue with approval even if SQS fails (can be retried manually)
+            }
+          }
+        }
+
         await this.notificationClient.sendNotification(applicationId, `Your ${body.step} has been approved`);
 
         return { success: true, message: 'Application approved' };
@@ -184,6 +213,30 @@ export class EmployeeService {
       console.error('[EmployeeService] Update application error:', error);
       return { success: false, message: 'Failed to update application' };
     }
+  }
+
+  /**
+   * Check if application can be pushed for further processing (DP + Backoffice creation)
+   * Based on Go service: canPushForFurtherProcessing()
+   */
+  private canPushForFurtherProcessing(application: any): boolean {
+    // TODO: Add actual business logic based on your requirements
+    // Examples:
+    // - Check if all KYC documents are verified
+    // - Check if e-sign is completed
+    // - Check if application status is 'VERIFIED' or similar
+
+    // Mock logic for now - check if application has completed e-sign
+    const completedSteps = ['E_SIGN_COMPLETED', 'VERIFIED', 'ONBOARDING_COMPLETED'];
+    return completedSteps.includes(application.currentStep);
+  }
+
+  /**
+   * Utility: Check if backoffice client is available
+   * Used for future direct backoffice API calls from employee service
+   */
+  private hasBackofficeIntegration(): boolean {
+    return !!this.backofficeClient;
   }
 
   async patchApplication(_employeeId: string, applicationId: string, body: any): Promise<any> {
