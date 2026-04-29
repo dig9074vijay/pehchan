@@ -1,5 +1,5 @@
 import { Service } from 'typedi';
-import { KRAData } from '../interfaces/KYCTypes';
+import { KRAData } from '../types';
 
 @Service()
 export class KRAClient {

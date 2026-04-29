@@ -17,7 +17,7 @@ import { AdminController } from './controllers/AdminController';
 import { AnalyticsController } from './controllers/AnalyticsController';
 import { InternalController } from './controllers/InternalController';
 import { RateLimitErrorHandler } from './middlewares/RateLimitErrorHandler';
-import { RedisService } from './services/RedisService';
+import { createRedisConnection } from './utils/RedisClientManager';
 import { ORMConnectionManager } from './repository/ORMConnectionManager';
 import { DATABASE_CONNECTIONS } from './ORMConfig';
 
@@ -26,11 +26,10 @@ export class ApplicationServer {
   public static async createServer() {
     useContainer(Container);
 
-    // Initialize Redis service
-    const redisService = Container.get(RedisService);
+    // Initialize Redis client
+    await createRedisConnection();
     await Container.get(ORMConnectionManager).initializeConnection(DATABASE_CONNECTIONS);
-    redisService.initialize();
-    console.log('Redis service initialized');
+    console.log('Redis client initialized');
 
     // Configure multer for file uploads
     const upload = multer({ storage: multer.memoryStorage() });
@@ -88,15 +87,16 @@ export class ApplicationServer {
 
     server.keepAliveTimeout = Number(61 * 1000);
 
-    await this.cleanupAll(server, redisService);
+    await this.cleanupAll(server);
   }
 
-  private static async cleanupAll(server: http.Server, redisService: RedisService) {
+  private static async cleanupAll(server: http.Server) {
     process.on('SIGTERM', async () => {
       console.error(`ApplicationServer.cleanupAll: called...`);
 
       // Disconnect Redis
-      await redisService.disconnect();
+      const { redisClientManager } = await import('./utils/RedisClientManager');
+      await redisClientManager.disconnect();
       console.error(`Redis disconnected...`);
 
       server.close(() => {

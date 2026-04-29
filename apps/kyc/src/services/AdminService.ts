@@ -1,13 +1,14 @@
 import { Inject, Service } from 'typedi';
-import { RedisService } from './RedisService';
+import { redisClientManager } from '../utils/RedisClientManager';
 import { StorageClient } from '../client/StorageClient';
 import { NotificationClient } from '../client/NotificationClient';
 import { EmployeeRepository } from '../repository/EmployeeRepository';
 
 @Service()
 export class AdminService {
-  @Inject()
-  private redisService!: RedisService;
+  private get redis() {
+    return redisClientManager;
+  }
 
   @Inject()
   private storageClient!: StorageClient;
@@ -30,7 +31,7 @@ export class AdminService {
       });
 
       // Cache employee
-      await this.redisService.setWithExpiry(`employee:${employee.id}`, JSON.stringify(employee), 2592000); // 30 days
+      await this.redis.setWithExpiry(`employee:${employee.id}`, JSON.stringify(employee), 2592000); // 30 days
 
       // Send welcome email
       await this.notificationClient.sendEmail(
@@ -69,7 +70,7 @@ export class AdminService {
         return { success: false, message: 'Failed to update employee' };
       }
 
-      await this.redisService.setWithExpiry(`employee:${employeeId}`, JSON.stringify(updatedEmployee), 2592000);
+      await this.redis.setWithExpiry(`employee:${employeeId}`, JSON.stringify(updatedEmployee), 2592000);
 
       return {
         success: true,
@@ -100,7 +101,7 @@ export class AdminService {
         return { success: false, message: 'Failed to update employee signature' };
       }
 
-      await this.redisService.setWithExpiry(`employee:${employeeId}`, JSON.stringify(updatedEmployee), 2592000);
+      await this.redis.setWithExpiry(`employee:${employeeId}`, JSON.stringify(updatedEmployee), 2592000);
 
       return {
         success: true,
@@ -128,7 +129,7 @@ export class AdminService {
         return { success: false, message: 'Failed to deactivate employee' };
       }
 
-      await this.redisService.setWithExpiry(`employee:${employeeId}`, JSON.stringify(updatedEmployee), 2592000);
+      await this.redis.setWithExpiry(`employee:${employeeId}`, JSON.stringify(updatedEmployee), 2592000);
 
       console.log('[AdminService] Employee deactivated:', employeeId);
 

@@ -1,3 +1,7 @@
+/**
+ * KYC Core Types & Entities
+ */
+
 import { Gender, MaritalStatus, Occupation, Income, TradingExperience, Segment, AccountType, NomineeRelation } from '../enums/KYCEnums';
 
 export interface Address {
@@ -55,6 +59,17 @@ export interface Declaration {
   nationality?: string;
 }
 
+export interface DeclarationRequest {
+  politicallyExposed: boolean;
+  nri: boolean;
+}
+
+export interface FullDeclarationRequest extends DeclarationRequest {
+  contractNotePreference: string;
+  regulatoryActions: boolean;
+  settlementTimeFrame: number;
+}
+
 export interface Nominee {
   name: string;
   relation: NomineeRelation;
@@ -71,9 +86,20 @@ export interface BankVerificationRequest {
   accountType: AccountType;
 }
 
+export interface BankAccountRequest {
+  accountNumber: string;
+  ifsc: string;
+  accountHolderName: string;
+  accountType: string;
+}
+
 export interface WorkflowRequest {
   workflow: string;
   requestId?: string;
+}
+
+export interface WorkflowVerificationRequest {
+  requestId: string;
 }
 
 export interface DigioOCRResponse {

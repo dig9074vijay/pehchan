@@ -1,6 +1,6 @@
 import { Inject, Service } from 'typedi';
 import { ApplicationService } from './ApplicationService';
-import { RedisService } from './RedisService';
+import { redisClientManager } from '../utils/RedisClientManager';
 import { NotificationClient } from '../client/NotificationClient';
 import { OTPClient } from '../client/OTPClient';
 import { StorageClient } from '../client/StorageClient';
@@ -15,8 +15,9 @@ export class EmployeeService {
   @Inject()
   private applicationService!: ApplicationService;
 
-  @Inject()
-  private redisService!: RedisService;
+  private get redis() {
+    return redisClientManager;
+  }
 
   @Inject()
   private notificationClient!: NotificationClient;
@@ -53,7 +54,7 @@ export class EmployeeService {
 
       // Generate OTP
       const otp = Math.floor(100000 + Math.random() * 900000).toString();
-      await this.redisService.setWithExpiry(`employee-otp:${mobile}`, otp, 300); // 5 minutes
+      await this.redis.setWithExpiry(`employee-otp:${mobile}`, otp, 300); // 5 minutes
 
       // Send OTP
       await this.otpClient.sendOTP(mobile, 'sms');
@@ -71,7 +72,7 @@ export class EmployeeService {
 
   async verifyMobileOTP(mobile: string, otp: string): Promise<any> {
     try {
-      const storedOTP = await this.redisService.get(`employee-otp:${mobile}`);
+      const storedOTP = await this.redis.get(`employee-otp:${mobile}`);
 
       if (!storedOTP || storedOTP !== otp) {
         return { success: false, message: 'Invalid or expired OTP' };
@@ -88,10 +89,10 @@ export class EmployeeService {
       const token = jwtUtils.generateToken({ employeeId: employee.id, roles: employee.roles });
 
       // Cache employee data
-      await this.redisService.setWithExpiry(`employee:${employee.id}`, JSON.stringify(employee), 604800);
+      await this.redis.setWithExpiry(`employee:${employee.id}`, JSON.stringify(employee), 604800);
 
       // Clear OTP
-      await this.redisService.del(`employee-otp:${mobile}`);
+      await this.redis.del(`employee-otp:${mobile}`);
 
       return {
         success: true,
@@ -114,8 +115,8 @@ export class EmployeeService {
 
   async logout(employeeId: string, token: string): Promise<any> {
     try {
-      await this.redisService.setWithExpiry(`blacklist:${token}`, 'true', 604800);
-      await this.redisService.del(`employee:${employeeId}`);
+      await this.redis.setWithExpiry(`blacklist:${token}`, 'true', 604800);
+      await this.redis.del(`employee:${employeeId}`);
 
       return { success: true, message: 'Logged out successfully' };
     } catch (error) {
@@ -693,7 +694,7 @@ export class EmployeeService {
   async getModificationDetails(_employeeId: string, id: string): Promise<any> {
     try {
       // Get modification from Redis/DB
-      const modification = await this.redisService.get(`modification:${id}`);
+      const modification = await this.redis.get(`modification:${id}`);
 
       if (!modification) {
         return { success: false, message: 'Modification not found' };
@@ -712,7 +713,7 @@ export class EmployeeService {
 
   async processModification(_employeeId: string, id: string, body: any): Promise<any> {
     try {
-      const modification = await this.redisService.get(`modification:${id}`);
+      const modification = await this.redis.get(`modification:${id}`);
 
       if (!modification) {
         return { success: false, message: 'Modification not found' };
@@ -728,7 +729,7 @@ export class EmployeeService {
         modData.approvedAt = new Date();
         modData.comments = body.comments;
 
-        await this.redisService.setWithExpiry(`modification:${id}`, JSON.stringify(modData), 86400);
+        await this.redis.setWithExpiry(`modification:${id}`, JSON.stringify(modData), 86400);
 
         return { success: true, message: 'Modification approved' };
       } else if (body.action === 'REJECT') {
@@ -736,7 +737,7 @@ export class EmployeeService {
         modData.rejectedAt = new Date();
         modData.comments = body.comments;
 
-        await this.redisService.setWithExpiry(`modification:${id}`, JSON.stringify(modData), 86400);
+        await this.redis.setWithExpiry(`modification:${id}`, JSON.stringify(modData), 86400);
 
         return { success: true, message: 'Modification rejected' };
       }

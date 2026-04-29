@@ -123,3 +123,60 @@ export enum IncomeProofDocumentType {
   SALARY_SLIP = 'salary slip',
   NET_WORTH_CERTIFICATE = 'net worth certificate',
 }
+
+/**
+ * Error codes thrown by CKYC provider clients.
+ * Vendors must use these codes when throwing a CKycError so the
+ * orchestration layer can handle each case uniformly.
+ */
+export enum CKycErrorCode {
+  /** PAN not found in the Central KYC registry — first-time investors commonly hit this */
+  NO_RECORD = 'NO_RECORD',
+  /** DOB provided by the user does not match the DOB on the CKYC registry entry for this PAN */
+  PAN_DOB_MISMATCH = 'PAN_DOB_MISMATCH',
+  /** OTP entered is incorrect; retry attempts still remaining */
+  OTP_INVALID = 'OTP_INVALID',
+  /** All OTP validation attempts exhausted — must restart from /api/v1/start */
+  OTP_EXHAUSTED = 'OTP_EXHAUSTED',
+}
+
+/**
+ * Error codes thrown by KRA provider clients.
+ * Vendors must use these codes when throwing a KraError.
+ */
+export enum KraErrorCode {
+  /** PAN not found in the KRA database (status.substring(1) === '05') */
+  NO_RECORD = 'NO_RECORD',
+  /** DOB does not match the KRA registry entry (error code WEBERR-012) */
+  PAN_DOB_MISMATCH = 'PAN_DOB_MISMATCH',
+  /** PAN explicitly rejected by KRA (hard rejection with a rejection error code) */
+  KRA_REJECTED = 'KRA_REJECTED',
+}
+
+/**
+ * First character of the 3-digit KRA status code ('XYZ').
+ * 'X' identifies which KRA registrar database holds the record.
+ * Mirrors Go's GetKRDepositoryByCode switch.
+ */
+export enum KraRegistrarCode {
+  CVLKRA = '0',
+  NDML = '1',
+  DOTEX = '2',
+  CAMS = '3',
+  KARVY = '4',
+  BSE = '5',
+}
+
+/**
+ * KRA depository registrar names, derived from `KraRegistrarCode`.
+ * Default / unknown code resolves to CVLKRA (same as Go).
+ */
+export enum KraDepository {
+  CVLKRA = 'CVLKRA',
+  NDML = 'NDML',
+  DOTEX = 'DOTEX',
+  CAMS = 'CAMS',
+  KARVY = 'KARVY',
+  BSE = 'BSE',
+  UNKNOWN = 'UNKNOWN',
+}

@@ -1,5 +1,5 @@
 import { Service } from 'typedi';
-import { DigioOCRResponse } from '../interfaces/KYCTypes';
+import { DigioOCRResponse } from '../types';
 
 @Service()
 export class DigioClient {

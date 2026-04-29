@@ -15,9 +15,7 @@ export enum ConsentType {
  * PAN verification providers
  */
 export enum PanVerificationProvider {
-  DECENTRO = 'decentro',
-  PROTEAN = 'protean',
-  SETU = 'setu',
+  HYPERVERGE = 'hyperverge',
 }
 
 /**

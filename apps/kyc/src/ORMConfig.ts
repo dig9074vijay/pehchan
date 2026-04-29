@@ -7,7 +7,9 @@
 
 import { DataSourceOptions } from 'typeorm';
 import { DEVELOPMENT, nodeEnv, PRODUCTION } from './constants/AppConstants';
+import * as path from 'path';
 import 'dotenv/config';
+
 export const DATABASE_CONNECTIONS = [
   {
     connectionName: 'master',
@@ -16,14 +18,14 @@ export const DATABASE_CONNECTIONS = [
       host: process.env.DB_HOST!,
       port: Number(process.env.DB_PORT),
       username: process.env.DB_USER,
-      password: process.env.DB_PASS,
+      password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-      synchronize: false,
-      migrationsRun: false,
+      synchronize: true,
+      migrationsRun: true,
       logging: nodeEnv != PRODUCTION,
-      entities: [nodeEnv === DEVELOPMENT ? 'src/Entity/**/*.ts' : 'dist/Entity/**/*.js'],
-      migrations: [nodeEnv === DEVELOPMENT ? 'src/migrations/**/*.ts' : 'dist/migrations/**/*.js'],
-      subscribers: [nodeEnv === DEVELOPMENT ? 'src/subscribers/**/*.ts' : 'dist/subscribers/**/*.js'],
+      entities: [nodeEnv === DEVELOPMENT ? path.join(__dirname, 'Entity/**/*.ts') : path.join(__dirname, 'Entity/**/*.js')],
+      migrations: [nodeEnv === DEVELOPMENT ? path.join(__dirname, 'migrations/**/*.ts') : path.join(__dirname, 'migrations/**/*.js')],
+      subscribers: [nodeEnv === DEVELOPMENT ? path.join(__dirname, 'subscribers/**/*.ts') : path.join(__dirname, 'subscribers/**/*.js')],
       extra: {
         poolSize: 20,
         connectionTimeoutMillis: 5000,
@@ -37,7 +39,7 @@ export const DATABASE_CONNECTIONS = [
   //         host: process.env.REPLICA_DB_HOST,
   //         port: Number(process.env.REPLICA_DB_PORT),
   //         username: process.env.REPLICA_DB_USER,
-  //         password: process.env.REPLICA_DB_PASS || "walletpass",
+  //         password: process.env.REPLICA_DB_PASSWORD || "walletpass",
   //         database: process.env.REPLICA_DB_NAME,
   //         synchronize: false,
   //         migrationsRun: false,

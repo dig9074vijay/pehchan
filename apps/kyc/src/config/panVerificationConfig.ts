@@ -1,24 +1,17 @@
 import { PanVerificationProvider } from '../enums/PanVerificationEnums';
 
 export const PAN_VERIFICATION_CONFIG = {
-  PROVIDER: PanVerificationProvider.DECENTRO,
+  /** Provider used for CKYC status check + download */
+  CKYC_PROVIDER: PanVerificationProvider.HYPERVERGE,
+  /** Provider used for KRA PAN status + details */
+  KRA_PROVIDER: PanVerificationProvider.HYPERVERGE,
+  /** Provider used for OPV (Online PAN Verification) */
+  PAN_VERIFY_PROVIDER: PanVerificationProvider.HYPERVERGE,
   ENABLE_SECONDARY_VERIFICATION: false,
-  DECENTRO: {
-    API_URL: 'https://in.decentro.tech/v2/kyc',
-    CLIENT_ID: 'decentro_client_id',
-    CLIENT_SECRET: 'decentro_client_secret',
-    MODULE_SECRET: 'decentro_module_secret',
-  },
-
-  PROTEAN: {
-    API_URL: 'https://api.protean.in',
-    API_KEY: 'protean_api_key',
-    API_SECRET: 'protean_api_secret',
-  },
-
-  SETU: {
-    API_URL: 'https://api.setu.co',
-    CLIENT_ID: 'setu_client_id',
-    CLIENT_SECRET: 'setu_client_secret',
+  HYPERVERGE: {
+    API_URL: 'https://api.hyperverge.com/v2/kyc',
+    CLIENT_ID: 'mih3cw',
+    CLIENT_SECRET: 'HV:w1vaj6kfnkfxq3qwn',
+    MODULE_SECRET: 'hyperverge_module_secret',
   },
 };

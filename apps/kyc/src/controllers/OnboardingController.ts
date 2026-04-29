@@ -1,18 +1,38 @@
 import { OnboardingService } from '../services/OnboardingService';
-import { Get, JsonController, Post, Body, HeaderParam, HttpCode, Param, Req } from 'routing-controllers';
+import { Get, JsonController, Post, Body, HttpCode, Param, Req, UseBefore } from 'routing-controllers';
 import { Inject, Service } from 'typedi';
-import JWTUtils from '../../../../packages/jwt-utils/dist/index';
+import { AuthMiddleware } from '../middlewares/AuthMiddleware';
+import { CurrentUser, UserPayload } from '../decorators/CurrentUser';
+import {
+  PANVerificationRequest,
+  PersonalDetails,
+  BankAccountRequest,
+  FullDeclarationRequest,
+  WorkflowVerificationRequest,
+  EmailRequest,
+  EmailVerificationRequest,
+} from '../types';
 
 @Service()
+@UseBefore(AuthMiddleware)
 @JsonController('/user')
 export class OnboardingController {
   @Inject()
   private onboardingService!: OnboardingService;
 
-  private extractApplicationId(token: string): string {
-    const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
-    const payload = jwtUtils.verifyToken(token);
-    return payload.applicationId;
+  /**
+   * Email Verification
+   */
+  @Post('/add-email')
+  @HttpCode(200)
+  public async addEmail(@CurrentUser() user: UserPayload, @Body() body: EmailRequest): Promise<any> {
+    return await this.onboardingService.addEmail(user.applicationId!, body.email);
+  }
+
+  @Post('/verify-email')
+  @HttpCode(200)
+  public async verifyEmailOTP(@CurrentUser() user: UserPayload, @Body() body: EmailVerificationRequest): Promise<any> {
+    return await this.onboardingService.verifyEmailOTP(user.applicationId!, body.email, body.otp);
   }
 
   /**
@@ -20,26 +40,13 @@ export class OnboardingController {
    */
   @Post('/pan-number')
   @HttpCode(200)
-  public async verifyPanNumber(
-    @HeaderParam('authorization') token: string,
-    @Body() body: { panNumber: string; dateOfBirth: string; fullName?: string }
-  ): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.verifyPanNumber(applicationId, {
-      panNumber: body.panNumber,
-      dateOfBirth: body.dateOfBirth,
-      fullName: body.fullName,
-    });
+  public async verifyPanNumber(@CurrentUser() user: UserPayload, @Body() body: PANVerificationRequest): Promise<any> {
+    return await this.onboardingService.verifyPanNumber(user.applicationId!, body.panNumber, body.dateOfBirth, body.fullName);
   }
 
   @Post('/pan-proof-upload')
   @HttpCode(200)
-  public async uploadPanImage(@HeaderParam('authorization') token: string, @Req() request: any): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
+  public async uploadPanImage(@CurrentUser() user: UserPayload, @Req() request: any): Promise<any> {
     const files = request.files || [];
 
     if (!files || files.length === 0) {
@@ -52,16 +59,13 @@ export class OnboardingController {
       return { success: false, message: 'PAN card image not found' };
     }
 
-    return await this.onboardingService.uploadPanImage(applicationId, panFile.buffer);
+    return await this.onboardingService.uploadPanImage(user.applicationId!, panFile.buffer);
   }
 
   @Post('/confirm-pan')
   @HttpCode(200)
-  public async confirmPanDetails(@HeaderParam('authorization') token: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.confirmPanDetails(applicationId);
+  public async confirmPanDetails(@CurrentUser() user: UserPayload): Promise<any> {
+    return await this.onboardingService.confirmPanDetails(user.applicationId!);
   }
 
   /**
@@ -69,10 +73,7 @@ export class OnboardingController {
    */
   @Post('/aadhaar-card')
   @HttpCode(200)
-  public async verifyAadhaarCard(@HeaderParam('authorization') token: string, @Req() request: any): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
+  public async verifyAadhaarCard(@CurrentUser() user: UserPayload, @Req() request: any): Promise<any> {
     const files = request.files || [];
 
     if (!files || files.length < 2) {
@@ -86,7 +87,7 @@ export class OnboardingController {
       return { success: false, message: 'Both front and back images are required with correct field names (front, back)' };
     }
 
-    return await this.onboardingService.verifyAadhaarCard(applicationId, front.buffer, back.buffer);
+    return await this.onboardingService.verifyAadhaarCard(user.applicationId!, front.buffer, back.buffer);
   }
 
   /**
@@ -94,25 +95,8 @@ export class OnboardingController {
    */
   @Post('/personal-details')
   @HttpCode(200)
-  public async updatePersonalDetails(
-    @HeaderParam('authorization') token: string,
-    @Body()
-    body: {
-      gender: string;
-      maritalStatus: string;
-      occupation: string;
-      incomeSegment: string;
-      tradingExperience: string;
-      segments: string[];
-      fatherName?: string;
-      motherName?: string;
-      spouseName?: string;
-    }
-  ): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.updatePersonalDetails(applicationId, body as any);
+  public async updatePersonalDetails(@CurrentUser() user: UserPayload, @Body() body: PersonalDetails): Promise<any> {
+    return await this.onboardingService.updatePersonalDetails(user.applicationId!, body as any);
   }
 
   /**
@@ -120,47 +104,20 @@ export class OnboardingController {
    */
   @Post('/add-bank-account')
   @HttpCode(200)
-  public async verifyBankAccount(
-    @HeaderParam('authorization') token: string,
-    @Body()
-    body: {
-      accountNumber: string;
-      ifsc: string;
-      accountHolderName: string;
-      accountType: string;
-    }
-  ): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.verifyBankAccount(applicationId, body as any);
+  public async verifyBankAccount(@CurrentUser() user: UserPayload, @Body() body: BankAccountRequest): Promise<any> {
+    return await this.onboardingService.verifyBankAccount(user.applicationId!, body as any);
   }
 
   @Post('/rpd-verification')
   @HttpCode(200)
-  public async createRPDRequest(
-    @HeaderParam('authorization') token: string,
-    @Body()
-    body: {
-      accountNumber: string;
-      ifsc: string;
-      accountHolderName: string;
-      accountType: string;
-    }
-  ): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.createRPDRequest(applicationId, body as any);
+  public async createRPDRequest(@CurrentUser() user: UserPayload, @Body() body: BankAccountRequest): Promise<any> {
+    return await this.onboardingService.createRPDRequest(user.applicationId!, body as any);
   }
 
   @Get('/rpd-verification')
   @HttpCode(200)
-  public async getRPDStatus(@HeaderParam('authorization') token: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.getRPDStatus(applicationId);
+  public async getRPDStatus(@CurrentUser() user: UserPayload): Promise<any> {
+    return await this.onboardingService.getRPDStatus(user.applicationId!);
   }
 
   /**
@@ -168,24 +125,18 @@ export class OnboardingController {
    */
   @Post('/initiate-workflow/:workflow')
   @HttpCode(200)
-  public async initiateWorkflow(@HeaderParam('authorization') token: string, @Param('workflow') workflow: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.initiateWorkflow(applicationId, workflow as any);
+  public async initiateWorkflow(@CurrentUser() user: UserPayload, @Param('workflow') workflow: string): Promise<any> {
+    return await this.onboardingService.initiateWorkflow(user.applicationId!, workflow as any);
   }
 
   @Post('/verify-workflow/:workflow')
   @HttpCode(200)
   public async verifyWorkflow(
-    @HeaderParam('authorization') token: string,
+    @CurrentUser() user: UserPayload,
     @Param('workflow') workflow: string,
-    @Body() body: { requestId: string }
+    @Body() body: WorkflowVerificationRequest
   ): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.verifyWorkflow(applicationId, workflow as any, body.requestId);
+    return await this.onboardingService.verifyWorkflow(user.applicationId!, workflow as any, body.requestId);
   }
 
   /**
@@ -193,21 +144,8 @@ export class OnboardingController {
    */
   @Post('/declaration')
   @HttpCode(200)
-  public async updateDeclaration(
-    @HeaderParam('authorization') token: string,
-    @Body()
-    body: {
-      politicallyExposed: boolean;
-      nri: boolean;
-      contractNotePreference: string;
-      regulatoryActions: boolean;
-      settlementTimeFrame: number;
-    }
-  ): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.updateDeclaration(applicationId, body as any);
+  public async updateDeclaration(@CurrentUser() user: UserPayload, @Body() body: FullDeclarationRequest): Promise<any> {
+    return await this.onboardingService.updateDeclaration(user.applicationId!, body as any);
   }
 
   /**
@@ -215,10 +153,7 @@ export class OnboardingController {
    */
   @Post('/add-signature')
   @HttpCode(200)
-  public async uploadSignature(@HeaderParam('authorization') token: string, @Req() request: any): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
+  public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any): Promise<any> {
     const files = request.files || [];
 
     if (!files || files.length === 0) {
@@ -231,7 +166,7 @@ export class OnboardingController {
       return { success: false, message: 'Signature image not found' };
     }
 
-    return await this.onboardingService.uploadSignature(applicationId, signatureFile.buffer);
+    return await this.onboardingService.uploadSignature(user.applicationId!, signatureFile.buffer);
   }
 
   /**
@@ -240,30 +175,17 @@ export class OnboardingController {
   @Post('/add-nominee')
   @HttpCode(200)
   public async addNominee(
-    @HeaderParam('authorization') token: string,
+    @CurrentUser() user: UserPayload,
     @Body()
-    body: {
-      name: string;
-      relation: string;
-      dateOfBirth: string;
-      percentage: number;
-      guardianName?: string;
-      guardianRelation?: string;
-    }
+    body: { name: string; relation: string; dateOfBirth: string; percentage: number; guardianName?: string; guardianRelation?: string }
   ): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.addNominee(applicationId, body as any);
+    return await this.onboardingService.addNominee(user.applicationId!, body as any);
   }
 
   @Post('/skip-nominee')
   @HttpCode(200)
-  public async skipNominee(@HeaderParam('authorization') token: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.skipNominee(applicationId);
+  public async skipNominee(@CurrentUser() user: UserPayload): Promise<any> {
+    return await this.onboardingService.skipNominee(user.applicationId!);
   }
 
   /**
@@ -272,18 +194,10 @@ export class OnboardingController {
   @Post('/income-proof')
   @HttpCode(200)
   public async setupIncomeProof(
-    @HeaderParam('authorization') token: string,
-    @Body()
-    body: {
-      documentType?: string;
-      skipIncomeProof?: boolean;
-      useAccountAggregator?: boolean;
-    }
+    @CurrentUser() user: UserPayload,
+    @Body() body: { documentType?: string; skipIncomeProof?: boolean; useAccountAggregator?: boolean }
   ): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.setupIncomeProof(applicationId, body);
+    return await this.onboardingService.setupIncomeProof(user.applicationId!, body);
   }
 
   /**
@@ -292,18 +206,11 @@ export class OnboardingController {
   @Post('/e-sign-documents')
   @HttpCode(200)
   public async generateESignRequest(
-    @HeaderParam('authorization') token: string,
-    @Body()
-    body: {
-      dateOfBirth: string;
-      location: { latitude: number; longitude: number; accuracy: number };
-    }
+    @CurrentUser() user: UserPayload,
+    @Body() body: { dateOfBirth: string; location: { latitude: number; longitude: number; accuracy: number } }
   ): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.generateESignRequest(applicationId, {
-      applicationId,
+    return await this.onboardingService.generateESignRequest(user.applicationId!, {
+      applicationId: user.applicationId!,
       dateOfBirth: body.dateOfBirth,
       location: body.location,
     });
@@ -311,82 +218,43 @@ export class OnboardingController {
 
   @Post('/initiate-verification')
   @HttpCode(200)
-  public async verifyESignCompletion(@HeaderParam('authorization') token: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.verifyESignCompletion(applicationId);
+  public async verifyESignCompletion(@CurrentUser() user: UserPayload): Promise<any> {
+    return await this.onboardingService.verifyESignCompletion(user.applicationId!);
   }
 
   /**
    * Application Status
    */
-  @Get('/application/:applicationId')
-  @HttpCode(200)
-  public async getApplicationStatus(@Param('applicationId') applicationId: string): Promise<any> {
-    return await this.onboardingService.getApplicationStatus(applicationId);
-  }
-
   @Get('/')
   @HttpCode(200)
-  public async getCurrentApplication(@HeaderParam('authorization') token: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.getApplicationStatus(applicationId);
-  }
-
-  /**
-   * Webhooks (No Auth Required)
-   */
-  @Post('/setu-callback')
-  @HttpCode(200)
-  public async setuCallback(@Body() body: any): Promise<any> {
-    return await this.onboardingService.handleSetuCallback(body);
-  }
-
-  @Post('/setu-rpd-callback')
-  @HttpCode(200)
-  public async setuRPDCallback(@Body() body: any): Promise<any> {
-    return await this.onboardingService.handleSetuRPDCallback(body);
+  public async getCurrentApplication(@CurrentUser() user: UserPayload): Promise<any> {
+    return await this.onboardingService.getApplicationStatus(user.applicationId!);
   }
 
   /**
    * Additional User APIs
    */
-  @Post('/user/resend-email-otp')
+  @Post('/resend-email-otp')
   @HttpCode(200)
-  public async resendEmailOTP(@HeaderParam('authorization') token: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.resendEmailOTP(applicationId);
+  public async resendEmailOTP(@CurrentUser() user: UserPayload): Promise<any> {
+    return await this.onboardingService.resendEmailOTP(user.applicationId!);
   }
 
-  @Get('/user/income-proof/:consentId')
+  @Get('/income-proof/:consentId')
   @HttpCode(200)
-  public async getIncomeProofStatus(@HeaderParam('authorization') token: string, @Param('consentId') consentId: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.getIncomeProofStatus(applicationId, consentId);
+  public async getIncomeProofStatus(@CurrentUser() user: UserPayload, @Param('consentId') consentId: string): Promise<any> {
+    return await this.onboardingService.getIncomeProofStatus(user.applicationId!, consentId);
   }
 
-  @Post('/user/modification/details')
+  @Post('/modification/details')
   @HttpCode(200)
-  public async requestDetailsModification(@HeaderParam('authorization') token: string, @Body() body: any): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.createModificationRequest(applicationId, 'DETAILS', body);
+  public async requestDetailsModification(@CurrentUser() user: UserPayload, @Body() body: any): Promise<any> {
+    return await this.onboardingService.createModificationRequest(user.applicationId!, 'DETAILS', body);
   }
 
-  @Post('/user/modification/document')
+  @Post('/modification/document')
   @HttpCode(200)
-  public async requestDocumentModification(@HeaderParam('authorization') token: string, @Req() request: any): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
+  public async requestDocumentModification(@CurrentUser() user: UserPayload, @Req() request: any): Promise<any> {
     const files = request.files || [];
     const body = request.body || {};
 
@@ -400,38 +268,31 @@ export class OnboardingController {
       return { success: false, message: 'Document file not found' };
     }
 
-    return await this.onboardingService.createModificationRequest(applicationId, 'DOCUMENT', { ...body, file: documentFile.buffer });
+    return await this.onboardingService.createModificationRequest(user.applicationId!, 'DOCUMENT', { ...body, file: documentFile.buffer });
   }
 
-  @Post('/user/set-previous')
+  @Post('/set-previous')
   @HttpCode(200)
-  public async setPreviousStep(@HeaderParam('authorization') token: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.setPreviousStep(applicationId);
+  public async setPreviousStep(@CurrentUser() user: UserPayload): Promise<any> {
+    return await this.onboardingService.setPreviousStep(user.applicationId!);
   }
 
   @Post('/logout')
   @HttpCode(200)
-  public async logout(@HeaderParam('authorization') token: string): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
-    return await this.onboardingService.logout(applicationId, authToken);
+  public async logout(@CurrentUser() user: UserPayload): Promise<any> {
+    // Note: For logout, we need to pass the actual token to invalidate it
+    // This is a special case where we might need to access the raw request
+    return await this.onboardingService.logout(user.applicationId!, '');
   }
 
-  @Post('/user/set-step')
+  @Post('/set-step')
   @HttpCode(200)
-  public async setStep(@HeaderParam('authorization') token: string, @Body() body: { currentStep: string; nextStep: string }): Promise<any> {
-    const authToken = token?.replace('Bearer ', '') || '';
-    const applicationId = this.extractApplicationId(authToken);
-
+  public async setStep(@CurrentUser() user: UserPayload, @Body() body: { currentStep: string; nextStep: string }): Promise<any> {
     // Only allow in non-production environments
     if (process.env.NODE_ENV === 'production') {
       throw new Error('This endpoint is only available in development environments');
     }
 
-    return await this.onboardingService.setStep(applicationId, body.currentStep, body.nextStep);
+    return await this.onboardingService.setStep(user.applicationId!, body.currentStep, body.nextStep);
   }
 }

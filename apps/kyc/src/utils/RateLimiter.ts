@@ -1,5 +1,5 @@
-import { Service, Inject } from 'typedi';
-import { RedisService } from '../services/RedisService';
+import { Service } from 'typedi';
+import { redisClientManager } from './RedisClientManager';
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -16,8 +16,9 @@ export interface RateLimitConfig {
 
 @Service()
 export class RateLimiter {
-  @Inject()
-  private redisService!: RedisService;
+  private get redis() {
+    return redisClientManager;
+  }
 
   /**
    * Check if the request should be allowed based on rate limiting rules
@@ -34,7 +35,7 @@ export class RateLimiter {
     console.log('>>>>identi', identifier, key);
     try {
       // Get current count
-      const currentCount = await this.redisService.get(key);
+      const currentCount = await this.redis.get(key);
       const count = currentCount ? parseInt(currentCount, 10) : 0;
 
       // Check if limit exceeded
@@ -52,7 +53,7 @@ export class RateLimiter {
       }
 
       // Increment counter
-      const newCount = await this.redisService.incr(key);
+      const newCount = await this.redis.incr(key);
 
       // Set expiry on first request (when count was 0)
       if (newCount === 1) {
@@ -86,7 +87,7 @@ export class RateLimiter {
   async resetLimit(identifier: string, keyPrefix: string): Promise<boolean> {
     const key = `${keyPrefix}:${identifier}`;
     try {
-      await this.redisService.del(key);
+      await this.redis.del(key);
       return true;
     } catch (error) {
       console.error('Error resetting rate limit:', error);
@@ -100,7 +101,7 @@ export class RateLimiter {
   async getCurrentCount(identifier: string, keyPrefix: string): Promise<number> {
     const key = `${keyPrefix}:${identifier}`;
     try {
-      const count = await this.redisService.get(key);
+      const count = await this.redis.get(key);
       return count ? parseInt(count, 10) : 0;
     } catch (error) {
       console.error('Error getting current count:', error);
@@ -113,7 +114,7 @@ export class RateLimiter {
    */
   private async getTTL(key: string): Promise<number> {
     try {
-      const ttl = await this.redisService.ttl(key);
+      const ttl = await this.redis.ttl(key);
       return ttl > 0 ? ttl : 0;
     } catch (error) {
       console.error('Error getting TTL:', error);
@@ -126,7 +127,7 @@ export class RateLimiter {
    */
   private async setExpiry(key: string, seconds: number): Promise<void> {
     try {
-      await this.redisService.expire(key, seconds);
+      await this.redis.expire(key, seconds);
     } catch (error) {
       console.error('Error setting expiry:', error);
     }

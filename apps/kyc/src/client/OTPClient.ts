@@ -1,14 +1,16 @@
 import { Service } from 'typedi';
 import { ulid } from 'ulid';
 import { IOTPClient } from '../interfaces/OTPClient';
-import { RedisService } from '../services/RedisService';
+import { redisClientManager } from '../utils/RedisClientManager';
 
 @Service()
 export class OTPClient implements IOTPClient {
   private readonly OTP_EXPIRY_SECONDS = 300; // 5 minutes
   private readonly MAX_ATTEMPTS = 3;
 
-  constructor(private redisService: RedisService) {}
+  private get redis() {
+    return redisClientManager;
+  }
 
   async sendOTP(
     recipient: string,
@@ -28,8 +30,8 @@ export class OTPClient implements IOTPClient {
       const otpKey = `otp:${requestId}`;
       const attemptsKey = `otp_attempts:${requestId}`;
 
-      await this.redisService.setWithExpiry(otpKey, otp, this.OTP_EXPIRY_SECONDS);
-      await this.redisService.setWithExpiry(attemptsKey, String(this.MAX_ATTEMPTS), this.OTP_EXPIRY_SECONDS);
+      await this.redis.setWithExpiry(otpKey, otp, this.OTP_EXPIRY_SECONDS);
+      await this.redis.setWithExpiry(attemptsKey, String(this.MAX_ATTEMPTS), this.OTP_EXPIRY_SECONDS);
 
       // TODO: Replace with actual OTP delivery service (Twilio, MSG91, AWS SNS, etc.)
       console.log(`[OTP Mock] Sending OTP ${otp} to ${recipient} via ${channel}`);
@@ -64,8 +66,8 @@ export class OTPClient implements IOTPClient {
       const otpKey = `otp:${requestId}`;
       const attemptsKey = `otp_attempts:${requestId}`;
 
-      const storedOTP = await this.redisService.get(otpKey);
-      const attemptsStr = await this.redisService.get(attemptsKey);
+      const storedOTP = await this.redis.get(otpKey);
+      const attemptsStr = await this.redis.get(attemptsKey);
 
       if (!storedOTP) {
         return {
@@ -86,8 +88,8 @@ export class OTPClient implements IOTPClient {
 
       if (storedOTP === otp) {
         // OTP verified - clean up
-        await this.redisService.del(otpKey);
-        await this.redisService.del(attemptsKey);
+        await this.redis.del(otpKey);
+        await this.redis.del(attemptsKey);
 
         return {
           verified: true,
@@ -97,8 +99,8 @@ export class OTPClient implements IOTPClient {
 
       // Wrong OTP - decrement attempts
       const newAttempts = attemptsRemaining - 1;
-      const ttl = await this.redisService.ttl(otpKey);
-      await this.redisService.setWithExpiry(attemptsKey, String(newAttempts), ttl);
+      const ttl = await this.redis.ttl(otpKey);
+      await this.redis.setWithExpiry(attemptsKey, String(newAttempts), ttl);
 
       return {
         verified: false,
@@ -140,9 +142,9 @@ export class OTPClient implements IOTPClient {
       const otpKey = `otp:${requestId}`;
       const attemptsKey = `otp_attempts:${requestId}`;
 
-      const storedOTP = await this.redisService.get(otpKey);
-      const attemptsStr = await this.redisService.get(attemptsKey);
-      const ttl = await this.redisService.ttl(otpKey);
+      const storedOTP = await this.redis.get(otpKey);
+      const attemptsStr = await this.redis.get(attemptsKey);
+      const ttl = await this.redis.ttl(otpKey);
 
       if (!storedOTP) {
         return {

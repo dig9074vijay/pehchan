@@ -17,22 +17,22 @@ export class ORMConnectionManager {
   }
 
   public async initializeConnection(dataSourceList: { connectionName: string; dataSource: DataSourceOptions }[]) {
-    console.error('ORMConnectionManager.initializeConnection: started...');
+    console.log('ORMConnectionManager.initializeConnection: started...');
     for (const dataSourceOption of dataSourceList) {
       this.dataSourceMap.set(dataSourceOption.connectionName, new DataSource(dataSourceOption.dataSource));
     }
     for (const dataSource of this.dataSourceMap.values()) {
       await dataSource.initialize();
     }
-    console.error('ORMConnectionManager.initializeConnection: completed...');
+    console.log('ORMConnectionManager.initializeConnection: completed...');
   }
 
   public async closeConnection() {
-    console.error('ORMConnectionManager.closeConnection: started...');
+    console.log('ORMConnectionManager.closeConnection: started...');
     for (const dataSource of this.dataSourceMap.values()) {
       await dataSource.destroy();
     }
-    console.error('ORMConnectionManager.closeConnection: completed...');
+    console.log('ORMConnectionManager.closeConnection: completed...');
   }
 
   public createDataSourceQueryRunner(connectionName: string): QueryRunner | undefined {

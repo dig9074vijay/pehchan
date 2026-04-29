@@ -1,5 +1,5 @@
 import { Service } from 'typedi';
-import { SetuPANResponse } from '../interfaces/KYCTypes';
+import { SetuPANResponse } from '../types';
 
 @Service()
 export class SetuClient {
