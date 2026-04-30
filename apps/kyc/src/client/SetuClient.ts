@@ -107,22 +107,24 @@ export class SetuClient {
 
   /**
    * Mock Reverse Penny Drop request
+   *
+   * TODO: Real implementation — POST https://prod.setu.co/api/bav/reverse-penny-drop
+   *   Headers: x-client-id, x-client-secret (or JWT), Content-Type: application/json
+   *   Body: { additionalData: { id: applicationId } }
+   *   Validate: response.status === 'BAV_REVERSE_PENNY_DROP_CREATED' before trusting id/upiLink
    */
-  async createRPDRequest(
-    applicationId: string,
-    _accountNumber: string,
-    _ifsc: string,
-    _mobile: string
-  ): Promise<{
+  async createRPDRequest(applicationId: string): Promise<{
     rpdId: string;
     upiLink: string;
     qrCode: string;
   }> {
     console.log('[SetuClient] Creating RPD request for application:', applicationId);
 
+    // TODO: Replace with real Setu BAV RPD API call
     return {
       rpdId: `RPD_${applicationId}_${Date.now()}`,
       upiLink: `upi://pay?pa=merchant@bank&pn=Merchant&am=1.00&cu=INR&tn=RPD_${applicationId}`,
+      // TODO: Generate base64 QR PNG from upiLink server-side (e.g. via `qrcode` npm package)
       qrCode: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     };
   }

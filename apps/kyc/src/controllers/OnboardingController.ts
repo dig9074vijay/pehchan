@@ -110,8 +110,8 @@ export class OnboardingController {
 
   @Post('/rpd-verification')
   @HttpCode(200)
-  public async createRPDRequest(@CurrentUser() user: UserPayload, @Body() body: BankAccountRequest): Promise<any> {
-    return await this.onboardingService.createRPDRequest(user.applicationId!, body as any);
+  public async createRPDRequest(@CurrentUser() user: UserPayload): Promise<any> {
+    return await this.onboardingService.createRPDRequest(user.applicationId!);
   }
 
   @Get('/rpd-verification')

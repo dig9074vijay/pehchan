@@ -29,6 +29,7 @@ import { OTP_CHANNELS, ONBOARDING_STEP, PAN_VERIFICATION_MODE } from '../constan
 import { CKycClientFactory } from '../client/factories/CKycClientFactory';
 import { KraClientFactory } from '../client/factories/KraClientFactory';
 import { PanVerifyClientFactory } from '../client/factories/PanUtilityClientFactory';
+import { BankUtilityClientFactory } from '../client/factories/BankUtilityClientFactory';
 import type { CKycDownloadData } from '../types/ckyc.types';
 import { CKycError } from '../classes/CKycError';
 import { KraError } from '../classes/KraError';
@@ -981,40 +982,75 @@ export class OnboardingService {
 
   /**
    * Create RPD (Reverse Penny Drop) Request
+   *
+   * RPD does NOT require bank details from the user upfront — the provider generates a UPI
+   * payment link and the bank account details are returned only after the user pays.
    */
-  async createRPDRequest(
-    applicationId: string,
-    request: BankVerificationRequest
-  ): Promise<{ success: boolean; message: string; data?: any }> {
+  async createRPDRequest(applicationId: string): Promise<{ success: boolean; message: string; data?: any }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
         return { success: false, message: 'Application not found' };
       }
 
-      // Validate IFSC
-      if (!validateIFSC(request.ifsc)) {
-        return { success: false, message: 'Invalid IFSC code' };
+      // Step guard — must be on BANK_DETAILS
+      const stepValidation = validateStep(application.currentStep, OnboardingStep.BANK_DETAILS);
+      if (!stepValidation.valid) {
+        return { success: false, message: stepValidation.error! };
       }
 
-      // Create RPD request with Setu
-      const rpdResult = await this.setuClient.createRPDRequest(applicationId, request.accountNumber, request.ifsc, application.phone);
+      // Block when max attempts exhausted
+      if (application.bankVerificationAttempts >= MAX_BANK_VERIFICATION_ATTEMPTS) {
+        return { success: false, message: 'Maximum bank verification attempts exceeded' };
+      }
 
-      // Update application
-      await this.applicationService.updateApplication(applicationId, {
-        rpdId: rpdResult.rpdId,
-        rpdUpiLink: rpdResult.upiLink,
-        rpdStatus: 'PENDING',
-        rpdCreatedAt: new Date(),
-      });
+      let upiLink: string;
+      let rpdId: string;
+      let qrCode: string;
+
+      // Reuse an existing PENDING request if it was created less than 2 minutes ago
+      // (mirrors Go: prevents duplicate RPD requests on retries / double-taps)
+      const RPD_REUSE_WINDOW_MS = 2 * 60 * 1000;
+      const isRpdReusable =
+        application.rpdStatus === 'PENDING' &&
+        application.rpdCreatedAt != null &&
+        Date.now() - new Date(application.rpdCreatedAt).getTime() < RPD_REUSE_WINDOW_MS;
+
+      if (isRpdReusable) {
+        console.log(`[OnboardingService] Reusing existing PENDING RPD request: ${application.rpdId}`);
+        upiLink = application.rpdUpiLink!;
+        rpdId = application.rpdId!;
+        qrCode = '';
+      } else {
+        const bankClient = BankUtilityClientFactory.getClient();
+        const rpdResult = await bankClient.createRpdRequest(applicationId);
+
+        upiLink = rpdResult.upiLink;
+        rpdId = rpdResult.rpdId;
+        qrCode = rpdResult.qrCode;
+
+        // Persist RPD state and reset any previously verified bank account data
+        await this.applicationService.updateApplication(applicationId, {
+          rpdId,
+          rpdUpiLink: upiLink,
+          rpdStatus: 'PENDING',
+          rpdCreatedAt: new Date(),
+          currentStep: OnboardingStep.BANK_DETAILS,
+          nextStep: OnboardingStep.BANK_DETAILS,
+          bankVerificationAttempts: application.bankVerificationAttempts + 1,
+          accounts: [],
+          isBankAccountVerified: false,
+          accountVerificationMode: AccountVerificationMode.HYPERVERGE,
+        });
+      }
 
       return {
         success: true,
         message: 'RPD request created successfully',
         data: {
-          rpdId: rpdResult.rpdId,
-          upiLink: rpdResult.upiLink,
-          qrCode: rpdResult.qrCode,
+          id: rpdId,
+          intentLink: upiLink,
+          qrCode,
         },
       };
     } catch (error) {
@@ -1025,6 +1061,11 @@ export class OnboardingService {
 
   /**
    * Get RPD Status
+   *
+   * providerStatus values from HyperVerge Retrieve Bank Details API (POST /v1/rpdGetDetails):
+   *   SUCCESS  ← "SUCCESS"  (payment completed, bank data present)
+   *   FAILURE  ← "FAILURE" | "EXPIRED"  (payment failed or link expired)
+   *   PENDING  ← everything else (payment not yet attempted / in-progress)
    */
   async getRPDStatus(applicationId: string): Promise<{ success: boolean; message: string; data?: any }> {
     try {
@@ -1033,53 +1074,105 @@ export class OnboardingService {
         return { success: false, message: 'RPD request not found' };
       }
 
-      // Get RPD status from Setu
-      const rpdStatus = await this.setuClient.getRPDStatus(application.rpdId);
+      const bankClient = BankUtilityClientFactory.getClient();
+      const rpdResponse = await bankClient.getRpdStatus(applicationId, application.rpdId);
 
-      if (rpdStatus.status === 'SUCCESS' && rpdStatus.bankDetails) {
-        const { bankDetails } = rpdStatus;
-
-        // Get full bank details
-        const fullBankDetails = await this.bankClient.lookupIFSC(bankDetails.ifsc);
-
-        const bankAccount = {
-          bank: fullBankDetails.bank,
-          branch: bankDetails.branch,
-          address: fullBankDetails.address,
-          accountType: 'SAVINGS' as any,
-          accountNumber: bankDetails.accountNumber,
-          ifsc: bankDetails.ifsc,
-          micr: fullBankDetails.micr,
-          pincode: fullBankDetails.pincode || '',
-          accountHolderName: bankDetails.accountHolderName,
-          vpa: bankDetails.vpa,
-          verifiedAt: new Date(),
-        };
-
-        // Update application
-        await this.applicationService.updateApplication(applicationId, {
-          accounts: [bankAccount],
-          isBankAccountVerified: true,
-          rpdStatus: 'SUCCESS',
-          rpdApprovedAt: new Date(),
-          accountVerificationMode: AccountVerificationMode.SETU,
-          currentStep: OnboardingStep.BANK_DETAILS,
-          nextStep: OnboardingStep.LIVELINESS_DETECTION,
-        });
-      } else {
-        await this.applicationService.updateApplication(applicationId, {
-          rpdStatus: rpdStatus.status,
-        });
+      // ---------------------------------------------------------------------------
+      // Map provider status to PENDING / SUCCESS / FAILURE
+      // ---------------------------------------------------------------------------
+      let status: 'PENDING' | 'SUCCESS' | 'FAILURE' = 'PENDING';
+      if (rpdResponse.providerStatus === 'SUCCESS') {
+        status = 'SUCCESS';
+      } else if (rpdResponse.providerStatus === 'FAILURE' || rpdResponse.providerStatus === 'EXPIRED') {
+        status = 'FAILURE';
       }
 
-      return {
-        success: true,
-        message: 'RPD status fetched successfully',
-        data: {
-          status: rpdStatus.status,
-          bankDetails: rpdStatus.bankDetails,
-        },
+      // Guard: SUCCESS without a payer VPA means bank data is unusable — downgrade to FAILURE
+      if (status === 'SUCCESS' && !rpdResponse.bankData?.payerVpa) {
+        console.warn(`[OnboardingService] RPD SUCCESS but payerVpa missing for application: ${applicationId}`);
+        status = 'FAILURE';
+      }
+
+      // Return immediately for PENDING — no DB writes needed
+      if (status === 'PENDING') {
+        return { success: true, message: 'RPD payment pending', data: { status: 'PENDING' } };
+      }
+
+      // ---------------------------------------------------------------------------
+      // SUCCESS or FAILURE — enrich bank data via IFSC lookup, then build account snapshot
+      // bankName / branch / address / micr / pincode are NOT returned by the HyperVerge API;
+      // they are resolved here from the IFSC code.
+      // ---------------------------------------------------------------------------
+      const bankData = rpdResponse.bankData!;
+      let bankName = '';
+      let branch = '';
+      let address = '';
+      let micr = '';
+      let pincode = '';
+
+      if (bankData.ifsc) {
+        try {
+          const ifscDetails = await this.bankClient.lookupIFSC(bankData.ifsc);
+          bankName = ifscDetails.bank || '';
+          branch = ifscDetails.branch || '';
+          address = ifscDetails.address || '';
+          micr = ifscDetails.micr || '';
+          pincode = ifscDetails.pincode || '';
+        } catch (err) {
+          console.error(`[OnboardingService] IFSC lookup failed for ${bankData.ifsc}:`, err);
+        }
+      }
+
+      // ---------------------------------------------------------------------------
+      // Name-match validation (mirrors Go's validateRPDData)
+      // ---------------------------------------------------------------------------
+      let validationError: string | null = null;
+      const nameMatchScore = calculateFuzzyMatch(application.name || '', bankData.accountHolderName);
+      if (nameMatchScore < MIN_NAME_MATCH_SCORE) {
+        validationError = 'Bank account holder name does not match applicant name';
+        status = 'FAILURE';
+      }
+
+      // ---------------------------------------------------------------------------
+      // Build account snapshot (mirrors Go's updateRPDData)
+      // ---------------------------------------------------------------------------
+      const bankAccount: any = {
+        bank: bankName,
+        branch,
+        address,
+        accountType: bankData.accountType || 'SAVINGS',
+        accountNumber: bankData.accountNumber,
+        ifsc: bankData.ifsc,
+        micr,
+        pincode,
+        accountHolderName: bankData.accountHolderName,
+        vpa: bankData.payerVpa,
+        ...(status === 'SUCCESS' && { verifiedAt: new Date() }),
       };
+
+      const updatePayload: Parameters<typeof this.applicationService.updateApplication>[1] = {
+        accounts: [bankAccount],
+        bankNameMatchScore: nameMatchScore,
+        isBankAccountVerified: status === 'SUCCESS',
+        rpdStatus: status,
+        accountVerificationMode: AccountVerificationMode.HYPERVERGE,
+        currentStep: status === 'SUCCESS' ? OnboardingStep.LIVELINESS_DETECTION : OnboardingStep.BANK_DETAILS,
+        nextStep: status === 'SUCCESS' ? OnboardingStep.LIVELINESS_DETECTION : OnboardingStep.BANK_DETAILS,
+        ...(status === 'SUCCESS' && { rpdApprovedAt: new Date() }),
+      };
+
+      await this.applicationService.updateApplication(applicationId, updatePayload);
+
+      // ---------------------------------------------------------------------------
+      // Attach validation error + recommended strategy (mirrors Go's response block)
+      // ---------------------------------------------------------------------------
+      if (validationError) {
+        const message = `${validationError}, please try with either different bank account or penny drop verification method`;
+        const recommended = application.bankVerificationAttempts <= 2 ? 'rpd' : 'penny_drop';
+        return { success: false, message, data: { status: 'FAILURE', recommended } };
+      }
+
+      return { success: true, message: 'RPD status fetched successfully', data: { status } };
     } catch (error) {
       console.error('[OnboardingService] Get RPD status error:', error);
       return { success: false, message: 'Failed to get RPD status' };

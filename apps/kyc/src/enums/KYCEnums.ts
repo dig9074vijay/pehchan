@@ -90,6 +90,7 @@ export enum PANVerificationMode {
 export enum AccountVerificationMode {
   DIGIO = 'digio',
   SETU = 'setu',
+  HYPERVERGE = 'hyperverge',
 }
 
 export enum AccountType {
