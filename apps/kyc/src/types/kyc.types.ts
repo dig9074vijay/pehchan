@@ -33,7 +33,7 @@ export interface Location {
 }
 
 export interface PANVerificationRequest {
-  panNumber: string;
+  pan: string;
   dateOfBirth: string;
   fullName?: string;
 }

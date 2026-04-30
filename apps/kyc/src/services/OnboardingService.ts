@@ -925,34 +925,68 @@ export class OnboardingService {
         return { success: false, message: 'Maximum bank verification attempts exceeded' };
       }
 
-      // Validate IFSC
+      // Validate and lookup IFSC code
       if (!validateIFSC(request.ifsc)) {
         return { success: false, message: 'Invalid IFSC code' };
       }
-      // Get bank details
+
       const bankDetails = await this.bankClient.lookupIFSC(request.ifsc);
 
-      // Verify name match
-      const nameMatchScore = calculateFuzzyMatch(application.name || '', request.accountHolderName);
+      // Perform penny drop verification via BankUtilityClient
+      const bankUtilityClient = BankUtilityClientFactory.getClient();
+      const pennyDropRequest = {
+        beneficiaryAccountNo: request.accountNumber,
+        beneficiaryIfsc: request.ifsc,
+        beneficiaryName: request.accountHolderName,
+        beneficiaryAccountType: request.accountType || 'SAVINGS',
+      };
 
-      if (nameMatchScore < MIN_NAME_MATCH_SCORE) {
-        return {
-          success: false,
-          message: 'Account holder name does not match applicant name',
-        };
+      let verificationResult;
+      try {
+        verificationResult = await bankUtilityClient.verifyBankAccountPennyDrop(applicationId, pennyDropRequest);
+      } catch (error) {
+        console.error('[OnboardingService] Penny drop verification failed:', error);
+        return { success: false, message: 'Failed to verify bank account details' };
       }
+
+      if (!verificationResult.verified) {
+        console.error('[OnboardingService] Bank account verification failed:', verificationResult);
+        return { success: false, message: 'Failed to verify bank account details' };
+      }
+
+      // Calculate name match score using our fuzzy matcher (mirrors Go's StringMatchScore)
+      // Returns 0-1 score (0.5 threshold = 50% match in Go's 0-100 scale)
+      const nameMatchScore = calculateFuzzyMatch(application.name || '', verificationResult.beneficiaryNameWithBank);
+
+      // Check fuzzy match score (mirrors Go: if score < 0.5, check case-insensitive name match)
+      if (nameMatchScore < 0.5) {
+        console.warn(`[OnboardingService] Low fuzzy match score (${nameMatchScore}), checking name equality`);
+
+        const bankNameLower = verificationResult.beneficiaryNameWithBank.toLowerCase();
+        const appNameLower = (application.name || '').toLowerCase();
+
+        if (bankNameLower !== appNameLower) {
+          console.error(
+            `[OnboardingService] Name mismatch: bank="${verificationResult.beneficiaryNameWithBank}", app="${application.name}"`
+          );
+          return { success: false, message: 'Account holder name does not match applicant name' };
+        }
+      }
+
+      // Extract pincode from bank address
+      const pincode = this.bankClient.extractPincodeFromAddress(bankDetails.address);
 
       const bankAccount = {
         bank: bankDetails.bank,
         branch: bankDetails.branch,
         address: bankDetails.address,
-        accountType: request.accountType,
+        accountType: (request.accountType || 'SAVINGS').toUpperCase(),
         accountNumber: request.accountNumber,
         ifsc: request.ifsc,
         micr: bankDetails.micr,
-        pincode: bankDetails.pincode || '',
-        accountHolderName: request.accountHolderName,
-        verifiedAt: new Date(),
+        pincode,
+        accountHolderName: verificationResult.beneficiaryNameWithBank,
+        verifiedAt: verificationResult.verifiedAt,
       };
 
       // Update application
@@ -961,8 +995,8 @@ export class OnboardingService {
         isBankAccountVerified: true,
         bankNameMatchScore: nameMatchScore,
         bankVerificationAttempts: application.bankVerificationAttempts + 1,
-        accountVerificationMode: AccountVerificationMode.DIGIO,
-        currentStep: OnboardingStep.BANK_DETAILS,
+        accountVerificationMode: AccountVerificationMode.HYPERVERGE,
+        currentStep: OnboardingStep.LIVELINESS_DETECTION,
         nextStep: OnboardingStep.LIVELINESS_DETECTION,
       });
 
