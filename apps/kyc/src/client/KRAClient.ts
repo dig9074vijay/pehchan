@@ -36,8 +36,8 @@ export class KRAClient {
         fatherName: 'JOHN DOE SR',
         gender: 'Male',
         maritalStatus: 'Single',
-        occupation: 'Salaried',
-        income: '5-10 Lakhs',
+        occupation: 'Private Sector',
+        income: '5-10 Lac',
         currentAddress: {
           address: '123 Main Street',
           localityOrPostOffice: 'Downtown',

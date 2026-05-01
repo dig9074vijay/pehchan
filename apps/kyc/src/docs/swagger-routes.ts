@@ -336,7 +336,7 @@
  *                 example: "Male"
  *               occupation:
  *                 type: string
- *                 example: "Salaried"
+ *                 example: "Private Sector"
  *               segments:
  *                 type: array
  *                 items:
@@ -344,10 +344,10 @@
  *                 example: ["EQUITY", "COMMODITY"]
  *               annualIncome:
  *                 type: string
- *                 example: "5-10 Lakhs"
+ *                 example: "5-10 Lac"
  *               tradingExperience:
  *                 type: string
- *                 example: "1-3 years"
+ *                 example: "Between 1 to 2 years"
  *     responses:
  *       200:
  *         description: Personal details saved successfully
