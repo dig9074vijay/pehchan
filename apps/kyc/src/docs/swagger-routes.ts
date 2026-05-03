@@ -107,7 +107,7 @@
 
 /**
  * @swagger
- * /onboarding/add-email:
+ * /onboarding/user/add-email:
  *   post:
  *     tags:
  *       - Authentication
@@ -141,7 +141,7 @@
 
 /**
  * @swagger
- * /onboarding/verify-email:
+ * /onboarding/user/verify-email:
  *   post:
  *     tags:
  *       - Authentication
@@ -793,7 +793,7 @@
 
 /**
  * @swagger
- * /onboarding/setu-callback:
+ * /onboarding/user/setu-callback:
  *   post:
  *     tags:
  *       - Webhooks
@@ -826,7 +826,7 @@
 
 /**
  * @swagger
- * /onboarding/setu-rpd-callback:
+ * /onboarding/user/setu-rpd-callback:
  *   post:
  *     tags:
  *       - Webhooks
