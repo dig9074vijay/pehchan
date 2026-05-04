@@ -201,6 +201,16 @@ export class OnboardingController {
   }
 
   /**
+   * Income Proof - Request Financial Data (AA flow step 2)
+   * Called after the user has approved consent in the AA webview
+   */
+  @Post('/income-proof/financial-data')
+  @HttpCode(200)
+  public async requestFinancialData(@CurrentUser() user: UserPayload, @Body() body: { numberOfMonths: number }): Promise<any> {
+    return await this.onboardingService.requestFinancialData(user.applicationId!, body.numberOfMonths);
+  }
+
+  /**
    * E-Sign
    */
   @Post('/e-sign-documents')

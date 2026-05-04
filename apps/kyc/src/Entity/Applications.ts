@@ -209,17 +209,25 @@ export class Applications {
   @Column({ name: 'bank_name_match_score', type: 'decimal', precision: 5, scale: 2, nullable: true })
   bankNameMatchScore: number;
 
-  @Column({ name: 'setu_consent_id', type: 'varchar', length: 255, nullable: true })
-  setuConsentId: string;
+  /** Generic account aggregator consent ID — indexed for fast webhook lookups */
+  @Column({ name: 'account_aggregator_consent_id', type: 'varchar', length: 255, nullable: true })
+  @Index()
+  accountAggregatorConsentId: string;
 
-  @Column({ name: 'setu_data_fetch_id', type: 'varchar', length: 255, nullable: true })
-  setuDataFetchId: string;
+  /** Generic account aggregator data fetch / session ID — indexed for fast webhook lookups */
+  @Column({ name: 'account_aggregator_fetch_id', type: 'varchar', length: 255, nullable: true })
+  @Index()
+  accountAggregatorFetchId: string;
 
-  @Column({ name: 'setu_data_fetch_status', type: 'varchar', length: 50, nullable: true })
-  setuDataFetchStatus: string;
+  @Column({ name: 'account_aggregator_fetch_status', type: 'varchar', length: 50, nullable: true })
+  accountAggregatorFetchStatus: string;
 
-  @Column({ name: 'setu_failure_reason', type: 'text', nullable: true })
-  setuFailureReason: string;
+  @Column({ name: 'account_aggregator_failure_reason', type: 'text', nullable: true })
+  accountAggregatorFailureReason: string;
+
+  /** Full raw provider response — stored as JSON for audit and future parsing */
+  @Column({ name: 'account_aggregator_metadata', type: 'jsonb', nullable: true })
+  accountAggregatorMetadata: Record<string, unknown>;
 
   @Column({ name: 'e_signature_id', type: 'varchar', length: 255, nullable: true })
   eSignatureId: string;

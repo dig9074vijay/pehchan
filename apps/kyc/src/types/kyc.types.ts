@@ -171,6 +171,8 @@ export interface IncomeProofRequest {
   documentType?: string;
   skipIncomeProof?: boolean;
   useAccountAggregator?: boolean;
+  password?: string;
+  fileBuffer?: Buffer;
 }
 
 export interface ModificationRequest {

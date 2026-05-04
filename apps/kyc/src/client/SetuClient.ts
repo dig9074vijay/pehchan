@@ -21,19 +21,15 @@ export class SetuClient {
   /**
    * Mock Account Aggregator consent creation
    */
-  async createAccountDetailsConsent(
-    applicationId: string,
-    _mobile: string,
-    _pan: string
-  ): Promise<{
-    consentId: string;
-    redirectUrl: string;
+  async createAccountDetailsConsent(phone: string): Promise<{
+    id: string;
+    url: string;
   }> {
-    console.log('[SetuClient] Creating account aggregator consent for:', applicationId);
+    console.log('[SetuClient] Creating account aggregator consent for phone:', phone);
 
     return {
-      consentId: `CONSENT_${applicationId}_${Date.now()}`,
-      redirectUrl: `https://mock-setu.in/consent/${applicationId}`,
+      id: `CONSENT_${phone}_${Date.now()}`,
+      url: `https://mock-setu.in/consent/${phone}`,
     };
   }
 
