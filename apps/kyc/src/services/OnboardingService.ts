@@ -22,6 +22,7 @@ import { PersonalDetails, Declaration, Nominee, BankVerificationRequest, IncomeP
 import { DigioClient } from '../client/DigioClient';
 import { SetuClient } from '../client/SetuClient';
 import { BankClient } from '../client/BankClient';
+import { AccountAggregatorClientFactory } from '../client/factories/AccountAggregatorClientFactory';
 import { StorageClient } from '../client/StorageClient';
 import { NotificationClient } from '../client/NotificationClient';
 import { OTPClient } from '../client/OTPClient';
@@ -1460,7 +1461,10 @@ export class OnboardingService {
   }
 
   /**
-   * Income Proof - Account Aggregator
+   * Income Proof - Supports three flows:
+   * 1. Skip (for non-FO segments)
+   * 2. Account Aggregator (Setu consent creation)
+   * 3. Document Upload (PDF with optional password encryption)
    */
   async setupIncomeProof(applicationId: string, request: IncomeProofRequest): Promise<{ success: boolean; message: string; data?: any }> {
     try {
@@ -1479,36 +1483,245 @@ export class OnboardingService {
 
       if (!hasFOSegment && request.skipIncomeProof) {
         await this.applicationService.updateApplication(applicationId, {
+          incomeProofDocumentType: '', // Empty string indicates skipped
           currentStep: OnboardingStep.AADHAAR_E_SIGN_DOCUMENTS,
           nextStep: OnboardingStep.AADHAAR_E_SIGN_DOCUMENTS,
         });
         return { success: true, message: 'Income proof skipped' };
       }
 
+      // -----------------------------------------------------------------------
+      // Flow 2: Account Aggregator (HyperVerge)
+      // Create consent request, cache consent ID, return redirection URL
+      // -----------------------------------------------------------------------
       if (request.useAccountAggregator) {
-        // Create consent for account aggregator
-        const consentResult = await this.setuClient.createAccountDetailsConsent(applicationId, application.phone, application.pan!);
+        // Step 1: Create account aggregator consent via factory
+        const accountAggregatorClient = AccountAggregatorClientFactory.getClient();
+        let consentRequest;
+        try {
+          consentRequest = await accountAggregatorClient.createAccountDetailsConsent(application.phone, applicationId);
+        } catch (error) {
+          console.error('[OnboardingService] Error creating account aggregator consent request:', error);
+          return { success: false, message: 'Error creating account aggregator consent request' };
+        }
 
-        await this.applicationService.updateApplication(applicationId, {
-          setuConsentId: consentResult.consentId,
-          setuDataFetchStatus: 'PENDING',
+        console.log(`[OnboardingService] Account aggregator consent created: ${consentRequest.id} for application: ${applicationId}`);
+
+        // Step 2: Cache consent ID with 12-hour expiry (mirrors Go: getSetuCacheKey + 12*time.Hour)
+        const cacheKey = this.getAccountAggregatorCacheKey(application.phone);
+        try {
+          if (consentRequest.id) {
+            await this.redis.setWithExpiry(cacheKey, consentRequest.id, 12 * 60 * 60); // 12 hours in seconds
+          }
+        } catch (error) {
+          console.error('[OnboardingService] Error caching account aggregator consent ID:', error);
+          return { success: false, message: 'Error processing account aggregator request' };
+        }
+
+        // Step 3: Update application with consent details
+        const updated = await this.applicationService.updateApplication(applicationId, {
+          incomeProofDocumentType: 'account_aggregator',
+          accountAggregatorConsentId: consentRequest.id ?? '',
+          accountAggregatorFetchId: '', // Empty initially, populated when FI data is fetched
+          accountAggregatorMetadata: consentRequest.metadata ?? {},
+          currentStep: OnboardingStep.INCOME_PROOF,
+          nextStep: OnboardingStep.INCOME_PROOF,
         });
+
+        if (!updated) {
+          console.error('[OnboardingService] Error updating application with account aggregator consent');
+          return { success: false, message: 'Error processing income proof document' };
+        }
 
         return {
           success: true,
-          message: 'Income proof consent created',
+          message: 'Account aggregator consent created successfully',
           data: {
-            consentId: consentResult.consentId,
-            redirectUrl: consentResult.redirectUrl,
+            redirectionUrl: consentRequest.url,
+            id: consentRequest.id,
           },
         };
       }
 
-      return { success: true, message: 'Income proof setup initiated' };
+      // -----------------------------------------------------------------------
+      // Flow 3: Document Upload
+      // Validate PDF, check size <5MB, decrypt if password provided, upload to S3
+      // -----------------------------------------------------------------------
+      if (request.fileBuffer) {
+        // Validate document type (no specific enum validation for now per user request)
+        if (!request.documentType) {
+          return { success: false, message: 'Document type is required' };
+        }
+
+        // TODO: Add document type enum validation when specific types are defined
+        // (e.g., ITR, SALARY_SLIP, BANK_STATEMENT)
+
+        // File size validation: must be < 5MB
+        if (request.fileBuffer.length >= 5 * 1024 * 1024) {
+          return { success: false, message: 'Proof of income file size should be less than 5 MB' };
+        }
+
+        // MIME type validation: must be PDF
+        // TODO: Install 'mimetype' package for proper MIME detection
+        // For now, check PDF magic bytes (starts with %PDF-)
+        const isPdf = this.isPdfFile(request.fileBuffer);
+        if (!isPdf) {
+          console.error('[OnboardingService] Income proof file type invalid');
+          // TODO: Analytics - Track invalid file type attempt
+          // await this.updateZigmentEvent(application.phone, INCOME_PROOF, 'proof of income should be a valid pdf');
+          return { success: false, message: 'Proof of income should be a valid PDF' };
+        }
+
+        // Decrypt PDF if password provided
+        let fileBuffer = request.fileBuffer;
+        if (request.password) {
+          try {
+            fileBuffer = await this.decryptPdf(request.fileBuffer, request.password);
+          } catch (error) {
+            console.error('[OnboardingService] Unable to decrypt proof of income:', error);
+            // TODO: Analytics - Track decryption failure
+            // await this.updateZigmentEvent(application.phone, INCOME_PROOF, 'unable to decrypt proof of income');
+            return { success: false, message: 'Unable to decrypt proof of income. Please check your password.' };
+          }
+        }
+
+        // Upload to storage (mirrors Go's StorageClient.StoreObject with incomeProofBucket)
+        const storagePath = `income-proof/${applicationId}/${request.documentType}.pdf`;
+        try {
+          await this.storageClient.uploadDocument(storagePath, fileBuffer);
+        } catch (error) {
+          console.error('[OnboardingService] Failed to upload income proof document:', error);
+          return { success: false, message: 'Error processing income proof document' };
+        }
+
+        // Update application - mark income proof as verified and move to next step
+        const updated = await this.applicationService.updateApplication(applicationId, {
+          isIncomeProofVerified: true,
+          incomeProofDocumentType: request.documentType,
+          currentStep: OnboardingStep.AADHAAR_E_SIGN_DOCUMENTS,
+          nextStep: OnboardingStep.AADHAAR_E_SIGN_DOCUMENTS,
+        });
+
+        if (!updated) {
+          console.error('[OnboardingService] Error updating application after income proof upload');
+          return { success: false, message: 'Error processing income proof document' };
+        }
+
+        return { success: true, message: 'Income proof document uploaded successfully' };
+      }
+
+      // No valid flow selected
+      return { success: false, message: 'Please select a valid income proof method' };
     } catch (error) {
       console.error('[OnboardingService] Setup income proof error:', error);
       return { success: false, message: 'Failed to setup income proof' };
     }
+  }
+
+  /**
+   * Request Financial Information data after the user has approved consent via the AA flow.
+   * Reads stored consent metadata from the application and calls the AA FI Request API.
+   */
+  async requestFinancialData(applicationId: string, numberOfMonths: number): Promise<{ success: boolean; message: string; data?: any }> {
+    try {
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return { success: false, message: 'Application not found' };
+      }
+
+      if (!application.accountAggregatorMetadata || Object.keys(application.accountAggregatorMetadata).length === 0) {
+        return { success: false, message: 'No account aggregator consent metadata found. Please complete the consent step first.' };
+      }
+
+      const accountAggregatorClient = AccountAggregatorClientFactory.getClient();
+      let fiResult;
+      try {
+        fiResult = await accountAggregatorClient.requestFinancialData(
+          application.phone,
+          applicationId,
+          numberOfMonths,
+          application.accountAggregatorMetadata
+        );
+      } catch (error) {
+        console.error('[OnboardingService] Error requesting financial data:', error);
+        return { success: false, message: 'Error requesting financial data from account aggregator' };
+      }
+
+      console.log(`[OnboardingService] FI data requested: sessionId=${fiResult.sessionId} for application: ${applicationId}`);
+
+      // Store session ID and update metadata with FI request response
+      const updated = await this.applicationService.updateApplication(applicationId, {
+        accountAggregatorFetchId: fiResult.sessionId,
+        accountAggregatorConsentId: fiResult.consentId,
+        accountAggregatorMetadata: {
+          ...application.accountAggregatorMetadata,
+          fiRequest: fiResult.metadata ?? {},
+        },
+      });
+
+      if (!updated) {
+        console.error('[OnboardingService] Error updating application with FI request data');
+        return { success: false, message: 'Error processing financial data request' };
+      }
+
+      return {
+        success: true,
+        message: 'Financial data request submitted successfully',
+        data: {
+          sessionId: fiResult.sessionId,
+          consentStatus: fiResult.consentStatus,
+        },
+      };
+    } catch (error) {
+      console.error('[OnboardingService] Request financial data error:', error);
+      return { success: false, message: 'Failed to request financial data' };
+    }
+  }
+
+  /**
+   * Generate Account Aggregator cache key for phone number
+   * Mirrors Go's getSetuCacheKey function
+   */
+  private getAccountAggregatorCacheKey(phone: string): string {
+    return `account_aggregator:consent:${phone}`;
+  }
+
+  /**
+   * Check if buffer is a PDF file by validating magic bytes
+   * PDF files start with %PDF- (hex: 25 50 44 46 2D)
+   * TODO: Replace with proper MIME type detection library (e.g., 'file-type' or 'mmmagic')
+   */
+  private isPdfFile(buffer: Buffer): boolean {
+    if (buffer.length < 5) return false;
+    // Check for PDF signature: %PDF-
+    return (
+      buffer[0] === 0x25 && // %
+      buffer[1] === 0x50 && // P
+      buffer[2] === 0x44 && // D
+      buffer[3] === 0x46 && // F
+      buffer[4] === 0x2d // -
+    );
+  }
+
+  /**
+   * Decrypt password-protected PDF file
+   * TODO: Implement PDF decryption using 'pdf-lib' or 'node-qpdf' library
+   * For now, this is a placeholder that returns the buffer as-is
+   */
+  private async decryptPdf(buffer: Buffer, password: string): Promise<Buffer> {
+    // TODO: Install and use a PDF decryption library
+    // Example using pdf-lib:
+    // const PDFDocument = require('pdf-lib').PDFDocument;
+    // const pdfDoc = await PDFDocument.load(buffer, { password });
+    // const decryptedBytes = await pdfDoc.save();
+    // return Buffer.from(decryptedBytes);
+
+    console.warn('[OnboardingService] PDF decryption not implemented - returning buffer as-is');
+    console.log(`[OnboardingService] Password hint for implementation: ${password}`);
+
+    // For now, just return the original buffer
+    // In production, this should fail if the PDF is actually encrypted
+    return buffer;
   }
 
   /**
@@ -1659,28 +1872,28 @@ export class OnboardingService {
 
       if (body.type === 'CONSENT_STATUS_UPDATE') {
         // Handle consent status update
-        const application = await this.applicationService.findBySetuConsentId(body.consentId);
+        const application = await this.applicationService.findByAccountAggregatorConsentId(body.consentId);
         if (!application) {
           console.error('[OnboardingService] Application not found for consent:', body.consentId);
           return { success: false, message: 'Application not found' };
         }
 
         await this.applicationService.updateApplication(application.id, {
-          setuDataFetchStatus: body.status,
+          accountAggregatorFetchStatus: body.status,
         });
 
         if (body.status === 'APPROVED') {
           // Trigger financial data fetch
           const dataRequest = await this.setuClient.createDataRequest(body.consentId);
           await this.applicationService.updateApplication(application.id, {
-            setuDataFetchId: dataRequest.sessionId,
+            accountAggregatorFetchId: dataRequest.sessionId,
           });
         }
 
         return { success: true, message: 'Consent status updated' };
       } else if (body.type === 'FI_DATA_READY') {
         // Handle financial data ready
-        const application = await this.applicationService.findBySetuDataFetchId(body.sessionId);
+        const application = await this.applicationService.findByAccountAggregatorFetchId(body.sessionId);
         if (!application) {
           console.error('[OnboardingService] Application not found for session:', body.sessionId);
           return { success: false, message: 'Application not found' };
@@ -1695,7 +1908,7 @@ export class OnboardingService {
         // Mark income proof as verified
         await this.applicationService.updateApplication(application.id, {
           isIncomeProofVerified: true,
-          setuDataFetchStatus: 'SUCCESS',
+          accountAggregatorFetchStatus: 'SUCCESS',
           currentStep: OnboardingStep.GENERATE_E_SIGN,
           nextStep: OnboardingStep.E_SIGN_DOCUMENTS,
         });
@@ -1815,7 +2028,7 @@ export class OnboardingService {
           status: consentStatus.status,
           consentId: consentId,
           approvedAt: consentStatus.approvedAt,
-          dataFetchStatus: application.setuDataFetchStatus,
+          dataFetchStatus: application.accountAggregatorFetchStatus,
           isVerified: application.isIncomeProofVerified,
         },
       };

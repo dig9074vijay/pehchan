@@ -61,13 +61,12 @@ export class ApplicationService {
   }
 
   // Helper methods for webhook/internal lookups
-  async findBySetuConsentId(consentId: string): Promise<Applications | null> {
-    // In production, add index on setuConsentId column
-    return await this.applicationRepository.findByField('setuConsentId', consentId);
+  async findByAccountAggregatorConsentId(consentId: string): Promise<Applications | null> {
+    return await this.applicationRepository.findByField('aggregatorConsentId', consentId);
   }
 
-  async findBySetuDataFetchId(sessionId: string): Promise<Applications | null> {
-    return await this.applicationRepository.findByField('setuDataFetchId', sessionId);
+  async findByAccountAggregatorFetchId(fetchId: string): Promise<Applications | null> {
+    return await this.applicationRepository.findByField('aggregatorFetchId', fetchId);
   }
 
   async findByRPDId(rpdId: string): Promise<Applications | null> {

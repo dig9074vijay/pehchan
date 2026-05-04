@@ -31,6 +31,9 @@ COPY .npmrc ./
 RUN npm install
 ADD . ./
 
+# Build jwt-utils (and any other shared packages) before the service
+RUN npx lerna run build --scope @pehchan/jwt-utils
+
 RUN npm run build --service=${SERVICE_NAME}
 ENV NPM_AUTH_TOKEN=${NPM_AUTH_TOKEN}
 
