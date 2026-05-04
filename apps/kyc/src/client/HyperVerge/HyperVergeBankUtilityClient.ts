@@ -3,7 +3,7 @@ import { BaseBankUtilityClient, BankVerifyProviderConfig } from '../base/BaseBan
 import { HttpRequest } from '../../interfaces/HttpRequest';
 import { HttpMethod } from '../../enums/HttpEnums';
 import { BANK_VERIFICATION_CONFIG } from '../../config/bankVerificationConfig';
-import type { RpdCreateResult, RpdStatusResult } from '../../types/bank.types';
+import type { RpdCreateResult, RpdStatusResult, PennyDropRequest, PennyDropResult } from '../../types/bank.types';
 
 // ---------------------------------------------------------------------------
 // HyperVerge Reverse Penny Drop — Initiate Payment Links API response shape
@@ -33,6 +33,30 @@ interface HyperVergeRpdCreateResponse {
     requestId?: string;
     transactionId?: string;
   };
+}
+
+// ---------------------------------------------------------------------------
+// HyperVerge Penny Drop — Check Bank Account API response shape
+// Docs: POST https://ind-engine.thomas.hyperverge.co/v1/checkBankAccount
+// ---------------------------------------------------------------------------
+
+interface HyperVergePennyDropResponse {
+  status: 'success' | 'failure';
+  statusCode: string;
+  result?: {
+    /** Result of the transaction (e.g., "Transaction Successful", "Account is blocked") */
+    bankResponse: string;
+    /** IFSC code of the bank account */
+    ifsc: string;
+    /** Account number */
+    accountNumber: string;
+    /** Account holder name as per bank records */
+    accountName: string;
+    /** Transaction status: true if successful, false if failed */
+    bankTxnStatus: boolean;
+  };
+  /** Error message for failure responses */
+  error?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -100,6 +124,7 @@ export class HyperVergeBankUtilityClient extends BaseBankUtilityClient {
     endPoints: {
       createRpd: '/v1/reversePennyDrop',
       getRpdStatus: '/v1/rpdGetDetails',
+      pennyDrop: '/v1/checkBankAccount',
     },
     headers: {
       appId: BANK_VERIFICATION_CONFIG.HYPERVERGE.CLIENT_ID,
@@ -181,5 +206,42 @@ export class HyperVergeBankUtilityClient extends BaseBankUtilityClient {
 
     // Generic bad request / in-progress / any other case — treat as pending
     return { providerStatus: 'PENDING' };
+  }
+
+  protected buildPennyDropRequest(request: HttpRequest, applicationId: string, pennyDropReq: PennyDropRequest): HttpRequest {
+    request.method = HttpMethod.POST;
+    request.headers = { ...request.headers, transactionId: applicationId };
+    // HyperVerge checkBankAccount API only requires IFSC and account number
+    // The account holder name is returned by the API, not sent in the request
+    request.data = {
+      ifsc: pennyDropReq.beneficiaryIfsc,
+      accountNumber: pennyDropReq.beneficiaryAccountNo,
+      strictValidation: 'no', // Set to 'yes' to fail for blocked/overseas accounts without names
+    };
+    return request;
+  }
+
+  protected parsePennyDropResponse(data: unknown): PennyDropResult {
+    const res = data as HyperVergePennyDropResponse;
+
+    // Handle failure responses (400, 422, 500 errors)
+    if (res.status === 'failure') {
+      throw new Error(`HyperVerge Penny Drop failed (${res.statusCode}): ${res.error ?? 'unknown error'}`);
+    }
+
+    // Handle success response without result (should not happen, but defensive)
+    if (!res.result) {
+      throw new Error(`HyperVerge Penny Drop returned success without result data`);
+    }
+
+    // Success response with result — check bankTxnStatus for transaction success
+    // bankResponse can be "Transaction Successful" (success) or "Account is blocked" (failure)
+    // bankTxnStatus: true = transaction succeeded, false = transaction failed (blocked/overseas/etc.)
+    return {
+      verified: res.result.bankTxnStatus === true,
+      beneficiaryNameWithBank: res.result.accountName,
+      verifiedAt: new Date(),
+      transactionId: undefined, // HyperVerge checkBankAccount API doesn't return transaction ID
+    };
   }
 }

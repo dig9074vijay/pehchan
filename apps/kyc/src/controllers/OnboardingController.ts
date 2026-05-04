@@ -41,7 +41,7 @@ export class OnboardingController {
   @Post('/pan-number')
   @HttpCode(200)
   public async verifyPanNumber(@CurrentUser() user: UserPayload, @Body() body: PANVerificationRequest): Promise<any> {
-    return await this.onboardingService.verifyPanNumber(user.applicationId!, body.panNumber, body.dateOfBirth, body.fullName);
+    return await this.onboardingService.verifyPanNumber(user.applicationId!, body.pan, body.dateOfBirth, body.fullName);
   }
 
   @Post('/pan-proof-upload')

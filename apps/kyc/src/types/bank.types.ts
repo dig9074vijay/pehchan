@@ -42,3 +42,24 @@ export interface RpdStatusResult {
   /** Present when the provider has bank account data (even on failure) */
   bankData?: RpdBankData;
 }
+
+/** Request payload for penny drop verification */
+export interface PennyDropRequest {
+  beneficiaryAccountNo: string;
+  beneficiaryIfsc: string;
+  beneficiaryName: string;
+  beneficiaryAccountType: string;
+  beneficiaryVpa?: string;
+}
+
+/** Result returned after penny drop verification */
+export interface PennyDropResult {
+  /** Whether the bank account was successfully verified */
+  verified: boolean;
+  /** Account holder name as per bank records */
+  beneficiaryNameWithBank: string;
+  /** Timestamp of verification */
+  verifiedAt: Date;
+  /** Provider-specific transaction ID */
+  transactionId?: string;
+}

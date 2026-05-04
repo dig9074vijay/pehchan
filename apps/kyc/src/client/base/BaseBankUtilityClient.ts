@@ -1,6 +1,6 @@
 import axios, { type AxiosInstance } from 'axios';
 import type { IBankUtilityClient } from '../../interfaces/BankUtilityClient';
-import type { RpdCreateResult, RpdStatusResult } from '../../types/bank.types';
+import type { RpdCreateResult, RpdStatusResult, PennyDropRequest, PennyDropResult } from '../../types/bank.types';
 import { HttpRequest } from '../../interfaces/HttpRequest';
 import { HttpMethod } from '../../enums/HttpEnums';
 
@@ -11,6 +11,8 @@ export interface BankVerifyProviderConfig {
     createRpd: string;
     /** Path template for RPD status — concrete client interpolates the rpdId */
     getRpdStatus: string;
+    /** Path for penny drop verification */
+    pennyDrop: string;
   };
   /**
    * IMPORTANT: only static, non-changing values.
@@ -75,6 +77,14 @@ export abstract class BaseBankUtilityClient implements IBankUtilityClient {
    */
   protected abstract parseGetRpdStatusResponse(data: unknown): RpdStatusResult;
 
+  protected abstract buildPennyDropRequest(request: HttpRequest, applicationId: string, pennyDropReq: PennyDropRequest): HttpRequest;
+
+  /**
+   * Map raw penny drop response to PennyDropResult.
+   * Throw a plain Error on infrastructure failure.
+   */
+  protected abstract parsePennyDropResponse(data: unknown): PennyDropResult;
+
   /** @throws Error on infrastructure failure */
   async createRpdRequest(applicationId: string): Promise<RpdCreateResult> {
     console.log(`[${this.config.logPrefix}] Creating RPD request — applicationId: ${applicationId}`);
@@ -94,5 +104,16 @@ export abstract class BaseBankUtilityClient implements IBankUtilityClient {
       rpdId
     );
     return this.parseGetRpdStatusResponse(await this.execute<unknown>(req));
+  }
+
+  /** @throws Error on infrastructure failure */
+  async verifyBankAccountPennyDrop(applicationId: string, pennyDropReq: PennyDropRequest): Promise<PennyDropResult> {
+    console.log(`[${this.config.logPrefix}] Verifying bank account via Penny Drop — applicationId: ${applicationId}`);
+    const req = this.buildPennyDropRequest(
+      { path: this.config.endPoints.pennyDrop, method: HttpMethod.POST, headers: { ...this.config.headers } },
+      applicationId,
+      pennyDropReq
+    );
+    return this.parsePennyDropResponse(await this.execute<unknown>(req));
   }
 }

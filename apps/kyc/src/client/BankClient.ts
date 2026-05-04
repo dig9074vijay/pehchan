@@ -60,4 +60,13 @@ export class BankClient {
 
     return matches / longer.length;
   }
+
+  /**
+   * Extract pincode from bank address string
+   * Looks for 6-digit pincode pattern in the address
+   */
+  extractPincodeFromAddress(address: string): string {
+    const pincodeMatch = address.match(/\b\d{6}\b/);
+    return pincodeMatch ? pincodeMatch[0] : '';
+  }
 }

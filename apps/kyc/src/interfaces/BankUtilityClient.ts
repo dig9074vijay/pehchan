@@ -1,4 +1,4 @@
-import type { RpdCreateResult, RpdStatusResult } from '../types/bank.types';
+import type { RpdCreateResult, RpdStatusResult, PennyDropRequest, PennyDropResult } from '../types/bank.types';
 
 export interface IBankUtilityClient {
   /**
@@ -13,4 +13,11 @@ export interface IBankUtilityClient {
    * @throws Error on infrastructure failure (HTTP error, parse failure, etc.)
    */
   getRpdStatus(applicationId: string, rpdId: string): Promise<RpdStatusResult>;
+
+  /**
+   * Verify bank account details using Penny Drop (small amount transfer).
+   * Returns verification result with fuzzy match score.
+   * @throws Error on infrastructure failure (HTTP error, parse failure, etc.)
+   */
+  verifyBankAccountPennyDrop(applicationId: string, request: PennyDropRequest): Promise<PennyDropResult>;
 }
