@@ -1,5 +1,5 @@
 import { OnboardingService } from '../services/OnboardingService';
-import { Get, JsonController, Post, Body, HttpCode, Param, Req, UseBefore } from 'routing-controllers';
+import { Get, JsonController, Post, Body, HttpCode, Param, Req, Res, UseBefore } from 'routing-controllers';
 import { Inject, Service } from 'typedi';
 import { AuthMiddleware } from '../middlewares/AuthMiddleware';
 import { CurrentUser, UserPayload } from '../decorators/CurrentUser';
@@ -153,20 +153,26 @@ export class OnboardingController {
    */
   @Post('/add-signature')
   @HttpCode(200)
-  public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any): Promise<any> {
+  public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any, @Res() response: any): Promise<any> {
     const files = request.files || [];
 
     if (!files || files.length === 0) {
-      return { success: false, message: 'Signature image is required' };
+      return response.status(400).json({ success: false, message: 'Signature image is required' });
     }
 
     const signatureFile = files.find((f: any) => f.fieldname === 'signature') || files[0];
 
     if (!signatureFile) {
-      return { success: false, message: 'Signature image not found' };
+      return response.status(400).json({ success: false, message: 'Signature image not found' });
     }
 
-    return await this.onboardingService.uploadSignature(user.applicationId!, signatureFile.buffer);
+    const result = await this.onboardingService.uploadSignature(user.applicationId!, signatureFile.buffer);
+
+    if (!result.success && result.validationError) {
+      return response.status(400).json({ success: false, message: result.message });
+    }
+
+    return response.status(200).json(result);
   }
 
   /**

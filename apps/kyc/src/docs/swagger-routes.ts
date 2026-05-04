@@ -568,7 +568,7 @@
  *     tags:
  *       - User Onboarding
  *     summary: Upload signature
- *     description: Upload signature image
+ *     description: Upload signature image (JPEG only, max 4MB). Advances onboarding step to NOMINEE.
  *     security:
  *       - BearerAuth: []
  *     requestBody:
@@ -583,13 +583,29 @@
  *               signature:
  *                 type: string
  *                 format: binary
+ *                 description: JPEG image file, max 4MB
  *     responses:
  *       200:
- *         description: Signature uploaded
+ *         description: Signature uploaded successfully
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Success'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: "Signature uploaded successfully"
+ *                 user:
+ *                   $ref: '#/components/schemas/Application'
+ *       400:
+ *         description: Validation error (missing file, wrong MIME type, file too large, wrong step)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
  */
 
 /**

@@ -1455,7 +1455,10 @@ export class OnboardingService {
   /**
    * Upload Signature
    */
-  async uploadSignature(applicationId: string, signatureBuffer: Buffer): Promise<{ success: boolean; message: string }> {
+  async uploadSignature(
+    applicationId: string,
+    signatureBuffer: Buffer
+  ): Promise<{ success: boolean; message: string; validationError?: boolean; user?: any }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1464,23 +1467,101 @@ export class OnboardingService {
 
       const stepValidation = validateStep(application.currentStep, OnboardingStep.SIGNATURE);
       if (!stepValidation.valid) {
-        return { success: false, message: stepValidation.error! };
+        return { success: false, validationError: true, message: stepValidation.error! };
       }
 
-      // Store signature
-      await this.storageClient.storeObject('signatures', applicationId, signatureBuffer);
+      // MIME type validation — only JPEG supported (matches Go)
+      const fileSignature = signatureBuffer.slice(0, 3);
+      const isJpeg = fileSignature[0] === 0xff && fileSignature[1] === 0xd8 && fileSignature[2] === 0xff;
+      if (!isJpeg) {
+        return { success: false, validationError: true, message: 'Invalid file type, only JPEG is supported' };
+      }
 
-      // Convert to base64 for storage
-      const signatureBase64 = signatureBuffer.toString('base64');
+      // File size validation — max 4MB (matches Go)
+      if (signatureBuffer.length > 4 * 1024 * 1024) {
+        return { success: false, validationError: true, message: 'Max signature file supported is 4MB' };
+      }
 
-      await this.applicationService.updateApplication(applicationId, {
+      // Base64 data URI handling — if client sends a data URI instead of raw bytes (matches Go)
+      let processedBuffer = signatureBuffer;
+      const bufferStr = signatureBuffer.toString('utf8');
+      if (bufferStr.includes('base64')) {
+        const base64Data = bufferStr.split(',')[1];
+        if (!base64Data) {
+          return { success: false, validationError: true, message: 'Unable to read signature file' };
+        }
+        processedBuffer = Buffer.from(base64Data, 'base64');
+      }
+
+      // TODO: Image optimization (resize to max width, Q=80 JPEG re-encode) — requires vips/sharp integration (matches Go utils.OptimizeImage)
+
+      // Store signature to object storage
+      await this.storageClient.storeObject('signatures', applicationId, processedBuffer);
+
+      // Store base64 in DB for downstream use (CKYC/KRA document submission)
+      const signatureBase64 = processedBuffer.toString('base64');
+
+      const updatedApplication = await this.applicationService.updateApplication(applicationId, {
         signature: signatureBase64,
         signatureUploaded: true,
         currentStep: OnboardingStep.NOMINEE,
         nextStep: OnboardingStep.NOMINEE,
       });
 
-      return { success: true, message: 'Signature uploaded successfully' };
+      // TODO: Fire Zigment analytics event — updateZigmentEvent(phone, "NOMINEE", "")
+
+      return {
+        success: true,
+        message: 'Signature uploaded successfully',
+        user: {
+          id: updatedApplication!.id,
+          phone: updatedApplication!.phone,
+          email: updatedApplication!.email,
+          pan: updatedApplication!.pan,
+          category: updatedApplication!.category,
+          panVerificationMode: updatedApplication!.panVerificationMode,
+          name: updatedApplication!.name,
+          dateOfBirth: updatedApplication!.dateOfBirth,
+          fatherName: updatedApplication!.fatherName,
+          spouseName: updatedApplication!.spouseName,
+          motherName: updatedApplication!.motherName,
+          gender: updatedApplication!.gender,
+          maritalStatus: updatedApplication!.maritalStatus,
+          occupation: updatedApplication!.occupation,
+          incomeSegment: updatedApplication!.incomeSegment,
+          tradingExperience: updatedApplication!.tradingExperience,
+          segments: updatedApplication!.segments,
+          nonResidentialIndian: updatedApplication!.nonResidentialIndian,
+          politicallyExposed: updatedApplication!.politicallyExposed,
+          nationality: updatedApplication!.nationality,
+          signatureUploaded: updatedApplication!.signatureUploaded,
+          aadhaarNumber: updatedApplication!.aadhaarNumber,
+          locationCapturedAt: updatedApplication!.locationCapturedAt,
+          ipAddress: updatedApplication!.ipAddress,
+          settlementTimeFrame: updatedApplication!.settlementTimeFrame,
+          incomeProofDocumentType: updatedApplication!.incomeProofDocumentType,
+          referredBy: updatedApplication!.referredBy,
+          eSignAttempt: updatedApplication!.eSignAttempt,
+          bankVerificationAttempt: updatedApplication!.bankVerificationAttempts,
+          eSignatureID: updatedApplication!.eSignatureId,
+          eSignatureCompleted: updatedApplication!.eSignatureCompleted,
+          kraSignatureID: updatedApplication!.kraSignatureId,
+          currentStep: updatedApplication!.currentStep,
+          nextStep: updatedApplication!.nextStep,
+          rejectedSteps: updatedApplication!.rejectedSteps,
+          assignedTo: updatedApplication!.assignedTo,
+          verifiedAt: updatedApplication!.verifiedAt,
+          isPanVerified: updatedApplication!.isPanVerified,
+          isApplicationCompleted: updatedApplication!.isApplicationCompleted,
+          isEmailVerified: updatedApplication!.isEmailVerified,
+          isBankAccountVerified: updatedApplication!.isBankAccountVerified,
+          isIncomeProofVerified: updatedApplication!.isIncomeProofVerified,
+          accounts: updatedApplication!.accounts,
+          location: updatedApplication!.location,
+          createdAt: updatedApplication!.createdAt,
+          updatedAt: updatedApplication!.updatedAt,
+        },
+      };
     } catch (error) {
       console.error('[OnboardingService] Upload signature error:', error);
       return { success: false, message: 'Failed to upload signature' };
