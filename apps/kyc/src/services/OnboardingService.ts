@@ -13,9 +13,12 @@ import {
   MIN_FACE_MATCH_SCORE,
   MAX_BANK_VERIFICATION_ATTEMPTS,
   MAX_ESIGN_ATTEMPTS,
+  MAX_NOMINEES,
   validateEmail,
   isEmailDomainAllowed,
   maskPanNumber,
+  validateDocumentType,
+  validateDocumentNumber,
 } from '../utils/kycHelpers';
 import {
   OnboardingStep,
@@ -28,6 +31,8 @@ import {
   Occupation,
   Income,
   TradingExperience,
+  NomineeTitle,
+  NomineeRelation,
 } from '../enums/KYCEnums';
 import { PersonalDetails, Declaration, Nominee, BankVerificationRequest, IncomeProofRequest, ESignRequest } from '../types';
 import { DigioClient } from '../client/DigioClient';
@@ -1571,7 +1576,7 @@ export class OnboardingService {
   /**
    * Add Nominee
    */
-  async addNominee(applicationId: string, nominee: Nominee): Promise<{ success: boolean; message: string }> {
+  async addNominee(applicationId: string, nominees: Nominee[]): Promise<any> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1583,27 +1588,167 @@ export class OnboardingService {
         return { success: false, message: stepValidation.error! };
       }
 
-      const nominees = application.nominees || [];
-      if (nominees.length >= 3) {
-        return { success: false, message: 'Maximum 3 nominees allowed' };
+      if (!nominees || nominees.length === 0) {
+        return { success: false, message: 'Nominee details cannot be empty' };
       }
 
-      // Validate nominee is adult or has guardian
-      if (!isPersonAdult(nominee.dateOfBirth) && !nominee.guardianName) {
-        return { success: false, message: 'Guardian required for minor nominee' };
+      if (nominees.length > MAX_NOMINEES) {
+        return { success: false, message: `Maximum ${MAX_NOMINEES} nominees allowed` };
       }
 
-      nominees.push(nominee);
+      let totalShare = 0;
+      for (const nominee of nominees) {
+        // Required field presence check (mirrors Go's binding:"required" on NomineeDetails struct)
+        const requiredStringFields = [
+          'title',
+          'firstName',
+          'lastName',
+          'phone',
+          'email',
+          'dateOfBirth',
+          'relation',
+          'line1',
+          'pincode',
+          'city',
+          'state',
+          'country',
+          'documentType',
+          'documentNumber',
+        ] as const;
+        for (const field of requiredStringFields) {
+          const value = nominee[field as keyof Nominee];
+          if (value === undefined || value === null || String(value).trim() === '') {
+            return { success: false, message: `${field} is required for each nominee` };
+          }
+        }
+        if (nominee.sharePercentage === undefined || nominee.sharePercentage === null) {
+          return { success: false, message: 'sharePercentage is required for each nominee' };
+        }
 
-      const hasFOSegment = application.segments?.some((s) => [Segment.NSE_FO, Segment.BSE_FO].includes(s as Segment));
+        // Validate title enum (mirrors Go's Title.UnmarshalJSON — exact case match)
+        if (!Object.values(NomineeTitle).includes(nominee.title as NomineeTitle)) {
+          return { success: false, message: `Invalid title value. Allowed values are: ${Object.values(NomineeTitle).join(', ')}` };
+        }
 
-      await this.applicationService.updateApplication(applicationId, {
+        // Validate relation enum (mirrors Go's NomineeRelation.UnmarshalJSON — case-insensitive)
+        const relationMatch = Object.values(NomineeRelation).find((v) => v.toLowerCase() === nominee.relation?.toLowerCase());
+        if (!relationMatch) {
+          return { success: false, message: `Invalid relation value. Allowed values are: ${Object.values(NomineeRelation).join(', ')}` };
+        }
+        nominee.relation = relationMatch as any;
+
+        // Validate date of birth is parseable
+        if (!parseDOB(nominee.dateOfBirth)) {
+          return { success: false, message: 'Invalid date of birth format for nominee' };
+        }
+
+        // Validate document type
+        if (!validateDocumentType(nominee.documentType)) {
+          return { success: false, message: 'Invalid identity document type. Allowed values are PAN, Driving License, Aadhaar, Passport' };
+        }
+
+        // Validate document number format
+        const docValidation = validateDocumentNumber(nominee.documentType, nominee.documentNumber);
+        if (!docValidation.valid) {
+          return { success: false, message: docValidation.error! };
+        }
+
+        // Store only last 4 digits for Aadhaar
+        if (nominee.documentType === 'Aadhaar') {
+          nominee.documentNumber = nominee.documentNumber.slice(-4);
+        }
+
+        // Validate guardian fields for minor nominees
+        if (!isPersonAdult(nominee.dateOfBirth)) {
+          if (
+            !nominee.guardianName?.trim() ||
+            !nominee.guardianAddress?.trim() ||
+            !nominee.guardianCity?.trim() ||
+            !nominee.guardianState?.trim() ||
+            !nominee.guardianPincode?.trim() ||
+            !nominee.guardianPhone?.trim() ||
+            !nominee.guardianEmail?.trim()
+          ) {
+            return { success: false, message: 'Guardian name, phone, email and full address are required for a minor nominee' };
+          }
+        }
+
+        // TODO: Validate nominee pincode via pincode lookup service
+        // TODO: If minor, validate guardian pincode via pincode lookup service
+
+        totalShare += nominee.sharePercentage;
+      }
+
+      if (Math.abs(totalShare - 100) > 0.001) {
+        return { success: false, message: 'Total share percentage must equal 100%' };
+      }
+
+      const updatedApplication = await this.applicationService.updateApplication(applicationId, {
         nominees,
         currentStep: OnboardingStep.INCOME_PROOF,
-        nextStep: hasFOSegment ? OnboardingStep.INCOME_PROOF : OnboardingStep.AADHAAR_E_SIGN_DOCUMENTS,
+        nextStep: OnboardingStep.INCOME_PROOF,
       });
 
-      return { success: true, message: 'Nominee added successfully' };
+      if (!updatedApplication) {
+        return { success: false, message: 'Failed to save nominees' };
+      }
+
+      // TODO: Fire Zigment analytics event — updateZigmentEvent(phone, "INCOME_PROOF", "")
+      return {
+        success: true,
+        message: 'Nominee added successfully',
+        nominees,
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          pan: updatedApplication.pan,
+          category: updatedApplication.category,
+          panVerificationMode: updatedApplication.panVerificationMode,
+          name: updatedApplication.name,
+          dateOfBirth: updatedApplication.dateOfBirth,
+          fatherName: updatedApplication.fatherName,
+          spouseName: updatedApplication.spouseName,
+          motherName: updatedApplication.motherName,
+          gender: updatedApplication.gender,
+          maritalStatus: updatedApplication.maritalStatus,
+          occupation: updatedApplication.occupation,
+          incomeSegment: updatedApplication.incomeSegment,
+          tradingExperience: updatedApplication.tradingExperience,
+          locationCapturedAt: updatedApplication.locationCapturedAt,
+          ipAddress: updatedApplication.ipAddress,
+          signatureUploaded: updatedApplication.signatureUploaded,
+          aadhaarNumber: updatedApplication.aadhaarNumber,
+          segments: updatedApplication.segments,
+          nonResidentialIndian: updatedApplication.nonResidentialIndian,
+          politicallyExposed: updatedApplication.politicallyExposed,
+          nationality: updatedApplication.nationality,
+          permanentAddress: updatedApplication.permanentAadhaarAddress,
+          currentAddress: updatedApplication.currentAadhaarAddress,
+          settlementTimeFrame: updatedApplication.settlementTimeFrame,
+          incomeProofDocumentType: updatedApplication.incomeProofDocumentType,
+          referredBy: updatedApplication.referredBy,
+          eSignAttempt: updatedApplication.eSignAttempt,
+          bankVerificationAttempt: updatedApplication.bankVerificationAttempts,
+          eSignatureID: updatedApplication.eSignatureId,
+          eSignatureCompleted: updatedApplication.eSignatureCompleted,
+          kraSignatureID: updatedApplication.kraSignatureId,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          rejectedSteps: updatedApplication.rejectedSteps,
+          assignedTo: updatedApplication.assignedTo,
+          verifiedAt: updatedApplication.verifiedAt,
+          isPanVerified: updatedApplication.isPanVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+          isEmailVerified: updatedApplication.isEmailVerified,
+          isBankAccountVerified: updatedApplication.isBankAccountVerified,
+          isIncomeProofVerified: updatedApplication.isIncomeProofVerified,
+          createdAt: updatedApplication.createdAt,
+          updatedAt: updatedApplication.updatedAt,
+          location: updatedApplication.location,
+          accounts: updatedApplication.accounts,
+        },
+      };
     } catch (error) {
       console.error('[OnboardingService] Add nominee error:', error);
       return { success: false, message: 'Failed to add nominee' };
@@ -1613,21 +1758,36 @@ export class OnboardingService {
   /**
    * Skip Nominee
    */
-  async skipNominee(applicationId: string): Promise<{ success: boolean; message: string }> {
+  async skipNominee(applicationId: string): Promise<{ success: boolean; message: string; user?: any }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
         return { success: false, message: 'Application not found' };
       }
 
-      const hasFOSegment = application.segments?.some((s) => [Segment.NSE_FO, Segment.BSE_FO].includes(s as Segment));
+      const stepValidation = validateStep(application.currentStep, OnboardingStep.NOMINEE);
+      if (!stepValidation.valid) {
+        return { success: false, message: stepValidation.error! };
+      }
 
-      await this.applicationService.updateApplication(applicationId, {
+      const updatedApplication = await this.applicationService.updateApplication(applicationId, {
         currentStep: OnboardingStep.INCOME_PROOF,
-        nextStep: hasFOSegment ? OnboardingStep.INCOME_PROOF : OnboardingStep.AADHAAR_E_SIGN_DOCUMENTS,
+        nextStep: OnboardingStep.INCOME_PROOF,
       });
 
-      return { success: true, message: 'Nominee step skipped' };
+      // TODO: Fire Zigment analytics event — updateZigmentEvent(phone, "INCOME_PROOF", "")
+      return {
+        success: true,
+        message: 'Nominee step skipped successfully',
+        user: updatedApplication
+          ? {
+              id: updatedApplication.id,
+              phone: updatedApplication.phone,
+              currentStep: updatedApplication.currentStep,
+              nextStep: updatedApplication.nextStep,
+            }
+          : undefined,
+      };
     } catch (error) {
       console.error('[OnboardingService] Skip nominee error:', error);
       return { success: false, message: 'Failed to skip nominee' };

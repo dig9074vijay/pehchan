@@ -614,8 +614,8 @@
  *   post:
  *     tags:
  *       - User Onboarding
- *     summary: Add nominee
- *     description: Add a nominee (max 3 nominees)
+ *     summary: Add nominees
+ *     description: Submit all nominees in one request (1–3 nominees). Total sharePercentage across all nominees must equal 100.
  *     security:
  *       - BearerAuth: []
  *     requestBody:
@@ -623,36 +623,143 @@
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required:
- *               - name
- *               - relationship
- *               - dateOfBirth
- *               - percentage
- *             properties:
- *               name:
- *                 type: string
- *                 example: "Jane Doe"
- *               relationship:
- *                 type: string
- *                 example: "Spouse"
- *               dateOfBirth:
- *                 type: string
- *                 format: date
- *                 example: "1992-05-15"
- *               percentage:
- *                 type: number
- *                 example: 100
- *               guardianName:
- *                 type: string
- *                 description: Required for minor nominees
+ *             type: array
+ *             minItems: 1
+ *             maxItems: 3
+ *             description: "Max nominees is controlled by MAX_NOMINEES in kycHelpers.ts (currently 3)"
+ *             items:
+ *               type: object
+ *               required:
+ *                 - title
+ *                 - firstName
+ *                 - lastName
+ *                 - phone
+ *                 - email
+ *                 - dateOfBirth
+ *                 - relation
+ *                 - line1
+ *                 - pincode
+ *                 - city
+ *                 - state
+ *                 - country
+ *                 - sharePercentage
+ *                 - documentType
+ *                 - documentNumber
+ *               properties:
+ *                 title:
+ *                   type: string
+ *                   enum: [Mr, Mrs, Miss, Ms, M/S]
+ *                   example: "Mr"
+ *                 firstName:
+ *                   type: string
+ *                   example: "John"
+ *                 lastName:
+ *                   type: string
+ *                   example: "Doe"
+ *                 phone:
+ *                   type: string
+ *                   example: "9876543210"
+ *                 email:
+ *                   type: string
+ *                   format: email
+ *                   example: "john.doe@example.com"
+ *                 dateOfBirth:
+ *                   type: string
+ *                   example: "15/06/1990"
+ *                   description: "DD/MM/YYYY or DD-MM-YYYY"
+ *                 relation:
+ *                   type: string
+ *                   enum: [Spouse, Son, Daughter, Father, Mother, Brother, Sister, Grand-Son, Grand-Daughter, Grand-Father, Grand-Mother, Not Provided, Others]
+ *                   example: "Spouse"
+ *                 line1:
+ *                   type: string
+ *                   example: "123 Main Street"
+ *                 line2:
+ *                   type: string
+ *                   example: "Apt 4B"
+ *                 pincode:
+ *                   type: string
+ *                   example: "400001"
+ *                 city:
+ *                   type: string
+ *                   example: "Mumbai"
+ *                 state:
+ *                   type: string
+ *                   example: "Maharashtra"
+ *                 country:
+ *                   type: string
+ *                   example: "India"
+ *                 sharePercentage:
+ *                   type: number
+ *                   example: 100
+ *                   description: "Share percentage — must total 100 across all nominees"
+ *                 documentType:
+ *                   type: string
+ *                   enum: [PAN, Driving License, Passport, Aadhaar]
+ *                   example: "PAN"
+ *                 documentNumber:
+ *                   type: string
+ *                   example: "ABCDE1234F"
+ *                   description: "For Aadhaar, provide last 4 digits only"
+ *                 guardianName:
+ *                   type: string
+ *                   description: "Required if nominee is a minor"
+ *                 guardianPhone:
+ *                   type: string
+ *                   description: "Required if nominee is a minor"
+ *                 guardianEmail:
+ *                   type: string
+ *                   description: "Required if nominee is a minor"
+ *                 guardianAddress:
+ *                   type: string
+ *                   description: "Required if nominee is a minor"
+ *                 guardianCity:
+ *                   type: string
+ *                   description: "Required if nominee is a minor"
+ *                 guardianState:
+ *                   type: string
+ *                   description: "Required if nominee is a minor"
+ *                 guardianPincode:
+ *                   type: string
+ *                   description: "Required if nominee is a minor"
+ *                 guardianRelation:
+ *                   type: string
+ *                   description: "Relation of guardian to nominee"
  *     responses:
  *       200:
- *         description: Nominee added
+ *         description: Nominees saved successfully
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Success'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: "Nominee added successfully"
+ *                 nominees:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                     phone:
+ *                       type: string
+ *                     currentStep:
+ *                       type: string
+ *                     nextStep:
+ *                       type: string
+ *       400:
+ *         description: Validation error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
  */
 
 /**

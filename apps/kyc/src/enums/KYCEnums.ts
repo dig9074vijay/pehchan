@@ -123,6 +123,14 @@ export enum NomineeRelation {
   OTHERS = 'Others',
 }
 
+export enum NomineeTitle {
+  MR = 'Mr',
+  MRS = 'Mrs',
+  MISS = 'Miss',
+  MS = 'Ms',
+  MESSRS = 'M/S',
+}
+
 export enum IncomeProofDocumentType {
   BANK_STATEMENT = 'bank statement',
   FORM_16 = 'form 16',

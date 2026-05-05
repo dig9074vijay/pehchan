@@ -11,6 +11,7 @@ import {
   WorkflowVerificationRequest,
   EmailRequest,
   EmailVerificationRequest,
+  Nominee,
 } from '../types';
 
 @Service()
@@ -180,12 +181,8 @@ export class OnboardingController {
    */
   @Post('/add-nominee')
   @HttpCode(200)
-  public async addNominee(
-    @CurrentUser() user: UserPayload,
-    @Body()
-    body: { name: string; relation: string; dateOfBirth: string; percentage: number; guardianName?: string; guardianRelation?: string }
-  ): Promise<any> {
-    return await this.onboardingService.addNominee(user.applicationId!, body as any);
+  public async addNominee(@CurrentUser() user: UserPayload, @Body() body: Nominee[]): Promise<any> {
+    return await this.onboardingService.addNominee(user.applicationId!, body);
   }
 
   @Post('/skip-nominee')
