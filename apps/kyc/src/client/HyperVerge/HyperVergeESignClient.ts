@@ -114,7 +114,10 @@ export class HyperVergeESignClient extends BaseESignClient {
 
   protected buildStatusRequest(httpRequest: HttpRequest, documentId: string): void {
     // HyperVerge uses POST with a JSON body; serviceId S2 = e-sign service
+    // transactionId must be unique per request (used for tracing on HyperVerge side)
+    const transactionId = `status_${documentId}_${Date.now()}`;
     httpRequest.method = HttpMethod.POST;
+    httpRequest.headers['transactionId'] = transactionId;
     httpRequest.data = {
       documentId,
       serviceId: 'S2',

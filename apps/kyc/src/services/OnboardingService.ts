@@ -1820,22 +1820,30 @@ export class OnboardingService {
         place = geocodeResult.city ? `${geocodeResult.city}, ${geocodeResult.country}` : geocodeResult.country;
       }
 
-      // Build base64 PDF from the KYC document buffer
-      // In a real implementation this would be a generated PDF containing all KYC details,
-      // nominees, income proof, and images.
-      const kycDocumentBuffer = selfieResult.buffer!;
-      const kycDocumentBase64 = kycDocumentBuffer.toString('base64');
+      // TODO: Replace with a real generated KYC PDF from a PDF processor service.
+      // Using a minimal valid PDF for testing the e-sign flow end-to-end.
+      const kycDocumentBase64 =
+        'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFsgMyAwIFIgXSAvQ291bnQgMSA+PgplbmRvYmoKMyAwIG9iago8PCAvVHlwZSAvUGFnZSAvUGFyZW50IDIgMCBSIC9NZWRpYUJveCBbMCAwIDYxMiA3OTJdIC9Db250ZW50cyA0IDAgUiAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMQogNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA0NCA+PgpzdHJlYW0KQlQgL0YxIDI0IFRmIDEwMCA3MDAgVGQgKEhlbGxvLCBQREYhKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAxMDEgMDAwMDAgbiAKMDAwMDAwMDE2NiAwMDAwMCBuIAowMDAwMDAwMjI3IDAwMDAwIG4gCjAwMDAwMDAzNTAgMDAwMDAgbiAKMDAwMDAwMDQzNSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjUwNgolJUVPRg==';
 
       // KYC sign coordinates on the PDF
       const kycCoordinates: ESignCoordinate[] = [{ x1: 400.65, y1: 30, x2: 507.17, y2: 70, pageNumber: 1 }];
 
       const eSignClient: IESignClient = ESignClientFactory.getClient();
 
+      const inviteeName = application.fullName || application.name || application.displayName;
+      if (!inviteeName) {
+        return { success: false, message: 'Applicant name is required to generate e-sign request' };
+      }
+      const inviteeEmail = application.email;
+      if (!inviteeEmail) {
+        return { success: false, message: 'Applicant email is required to generate e-sign request' };
+      }
+
       // Generate KYC e-sign request via HyperVerge
       const eSignResult = await eSignClient.generateESignRequest({
         transactionId: `${applicationId}_kyc_${Date.now()}`,
-        inviteeName: application.name || application.fullName || '',
-        inviteeEmail: application.email || '',
+        inviteeName,
+        inviteeEmail,
         inviteePhone: application.phone,
         fileBase64: kycDocumentBase64,
         coordinates: kycCoordinates,
@@ -1872,8 +1880,8 @@ export class OnboardingService {
       if (isKRASigningRequired) {
         const kraESignResult = await eSignClient.generateESignRequest({
           transactionId: `${applicationId}_kra_${Date.now()}`,
-          inviteeName: application.name || application.fullName || '',
-          inviteeEmail: application.email || '',
+          inviteeName,
+          inviteeEmail,
           inviteePhone: application.phone,
           fileBase64: kycDocumentBase64,
           coordinates: [{ x1: 100, y1: 280, x2: 200, y2: 320, pageNumber: 1 }],
@@ -1929,7 +1937,9 @@ export class OnboardingService {
   /**
    * Verify E-Sign Completion
    */
-  async verifyESignCompletion(applicationId: string): Promise<{ success: boolean; message: string }> {
+  async verifyESignCompletion(
+    applicationId: string
+  ): Promise<{ success: boolean; message: string; data?: { signedDocumentUrl?: string } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application || !application.eSignatureId) {
@@ -1938,7 +1948,6 @@ export class OnboardingService {
 
       // Check E-Sign status
       const eSignStatus = await ESignClientFactory.getClient().getESignStatus(application.eSignatureId);
-
       if (eSignStatus.status !== 'completed') {
         return { success: false, message: 'E-Sign not completed yet' };
       }
@@ -1951,7 +1960,13 @@ export class OnboardingService {
         nextStep: OnboardingStep.VERIFICATION_PENDING,
       });
 
-      return { success: true, message: 'E-Sign verified successfully' };
+      return {
+        success: true,
+        message: 'E-Sign verified successfully',
+        data: {
+          signedDocumentUrl: eSignStatus.signedDocumentUrl,
+        },
+      };
     } catch (error) {
       console.error('[OnboardingService] Verify E-Sign error:', error);
       return { success: false, message: 'Failed to verify E-Sign' };
