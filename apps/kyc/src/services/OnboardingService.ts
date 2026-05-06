@@ -20,10 +20,13 @@ import {
 import { OnboardingStep, Workflow, PANVerificationMode, AccountVerificationMode, Segment } from '../enums/KYCEnums';
 import { PersonalDetails, Declaration, Nominee, BankVerificationRequest, IncomeProofRequest, ESignRequest } from '../types';
 import { DigioClient } from '../client/DigioClient';
+import { ESignClientFactory } from '../client/factories/ESignClientFactory';
+import type { IESignClient, ESignCoordinate } from '../interfaces/ESignClient';
 import { SetuClient } from '../client/SetuClient';
 import { BankClient } from '../client/BankClient';
 import { AccountAggregatorClientFactory } from '../client/factories/AccountAggregatorClientFactory';
 import { StorageClient } from '../client/StorageClient';
+import { MapboxClient } from '../client/MapboxClient';
 import { NotificationClient } from '../client/NotificationClient';
 import { OTPClient } from '../client/OTPClient';
 import { OTP_CHANNELS, ONBOARDING_STEP, PAN_VERIFICATION_MODE } from '../constants/AppConstants';
@@ -66,6 +69,9 @@ export class OnboardingService {
 
   @Inject()
   private storageClient!: StorageClient;
+
+  @Inject()
+  private mapboxClient!: MapboxClient;
 
   @Inject()
   private notificationClient!: NotificationClient;
@@ -1739,60 +1745,185 @@ export class OnboardingService {
         return { success: false, message: stepValidation.error! };
       }
 
+      // Check if e-sign is already completed
+      if (application.eSignatureCompleted) {
+        return { success: false, message: 'e-sign request already completed' };
+      }
+
+      // Check max attempts
+      if (application.eSignAttempt >= MAX_ESIGN_ATTEMPTS) {
+        return { success: false, message: 'max attempt for e-sign request reached' };
+      }
+
       // Validate prerequisites
       if (!application.isEmailVerified) {
         return { success: false, message: 'Email not verified' };
       }
-
       if (!application.isPanVerified) {
         return { success: false, message: 'PAN not verified' };
       }
-
       if (!application.isBankAccountVerified) {
         return { success: false, message: 'Bank account not verified' };
       }
-
       if (!application.signatureUploaded) {
         return { success: false, message: 'Signature not uploaded' };
       }
 
-      if (application.eSignAttempt >= MAX_ESIGN_ATTEMPTS) {
-        return { success: false, message: 'Maximum e-sign attempts exceeded' };
-      }
-
       // Check if FO segment requires income proof
       const hasFOSegment = application.segments?.some((s) => [Segment.NSE_FO, Segment.BSE_FO].includes(s as Segment));
-
       if (hasFOSegment && !application.isIncomeProofVerified) {
         return { success: false, message: 'Income proof required for FO segment' };
       }
 
-      // Mock document generation (in real implementation, generate PDF with all KYC details)
-      const documentBuffer = Buffer.from('Mock KYC Document PDF');
+      // Get nominees from application
+      const nominees = application.nominees || [];
 
-      // Generate E-Sign request
-      const eSignResult = await this.digioClient.generateESignRequest(applicationId, documentBuffer, [{ x: 100, y: 200, page: 1 }]);
+      // Generate/reuse UCC (user client code) from PAN
+      const ucc = application.ucc || this.generateUCC(application.pan || '');
 
-      // Update application
+      // Fetch required documents from storage in parallel
+      const [selfieResult, aadhaarResult, panResult, signatureResult] = await Promise.all([
+        this.storageClient.getObject('selfies', applicationId),
+        this.storageClient.getObject('aadhaar-cards-front', applicationId),
+        this.storageClient.getObject('pan-cards', applicationId),
+        this.storageClient.getObject('signatures', applicationId),
+      ]);
+
+      if (!selfieResult.success || !aadhaarResult.success || !panResult.success || !signatureResult.success) {
+        console.error('[OnboardingService] Failed to fetch one or more required documents', {
+          selfie: selfieResult.success,
+          aadhaar: aadhaarResult.success,
+          pan: panResult.success,
+          signature: signatureResult.success,
+        });
+        return { success: false, message: 'Error completing request, try again' };
+      }
+
+      // Fetch income proof document if applicable
+      let incomeProofBuffer: Buffer | undefined;
+      if (application.isIncomeProofVerified && application.incomeProofDocumentType) {
+        const incomeProofBucket = application.incomeProofDocumentType === 'setu' ? 'setu-income-proof' : 'income-proof';
+        const incomeProofResult = await this.storageClient.getObject(incomeProofBucket, applicationId);
+        if (incomeProofResult.success && incomeProofResult.buffer) {
+          incomeProofBuffer = incomeProofResult.buffer;
+        }
+      }
+
+      // Reverse geocode location and validate country
+      const location = request.location;
+      let place = 'India';
+      if (location?.latitude != null && location?.longitude != null) {
+        const geocodeResult = await this.mapboxClient.reverseGeocode(location.latitude, location.longitude);
+        if (geocodeResult.country.toLowerCase() !== 'india') {
+          return { success: false, message: 'User e-signing location must be India' };
+        }
+        place = geocodeResult.city ? `${geocodeResult.city}, ${geocodeResult.country}` : geocodeResult.country;
+      }
+
+      // Build base64 PDF from the KYC document buffer
+      // In a real implementation this would be a generated PDF containing all KYC details,
+      // nominees, income proof, and images.
+      const kycDocumentBuffer = selfieResult.buffer!;
+      const kycDocumentBase64 = kycDocumentBuffer.toString('base64');
+
+      // KYC sign coordinates on the PDF
+      const kycCoordinates: ESignCoordinate[] = [{ x1: 400.65, y1: 30, x2: 507.17, y2: 70, pageNumber: 1 }];
+
+      const eSignClient: IESignClient = ESignClientFactory.getClient();
+
+      // Generate KYC e-sign request via HyperVerge
+      const eSignResult = await eSignClient.generateESignRequest({
+        transactionId: `${applicationId}_kyc_${Date.now()}`,
+        inviteeName: application.name || application.fullName || '',
+        inviteeEmail: application.email || '',
+        inviteePhone: application.phone,
+        fileBase64: kycDocumentBase64,
+        coordinates: kycCoordinates,
+      });
+
+      console.log('[OnboardingService] E-sign request generated:', {
+        documentId: eSignResult.documentId,
+        signUrl: eSignResult.signUrl,
+        place,
+        nominees: nominees.length,
+        incomeProof: !!incomeProofBuffer,
+      });
+
+      const response: Array<{
+        eSignRequestID: string;
+        identifier: string;
+        signUrl: string;
+        name: string;
+        signed: boolean;
+      }> = [
+        {
+          eSignRequestID: eSignResult.documentId,
+          identifier: application.phone,
+          signUrl: eSignResult.signUrl,
+          name: 'KYC documents',
+          signed: false,
+        },
+      ];
+
+      // Check if KRA/CVL document signing is also required
+      const isKRASigningRequired = application.kraEsignRequired;
+      let kraSignatureId: string | undefined;
+
+      if (isKRASigningRequired) {
+        const kraESignResult = await eSignClient.generateESignRequest({
+          transactionId: `${applicationId}_kra_${Date.now()}`,
+          inviteeName: application.name || application.fullName || '',
+          inviteeEmail: application.email || '',
+          inviteePhone: application.phone,
+          fileBase64: kycDocumentBase64,
+          coordinates: [{ x1: 100, y1: 280, x2: 200, y2: 320, pageNumber: 1 }],
+        });
+        kraSignatureId = kraESignResult.documentId;
+        response.push({
+          eSignRequestID: kraESignResult.documentId,
+          identifier: application.phone,
+          signUrl: kraESignResult.signUrl,
+          name: 'CVL KRA form',
+          signed: false,
+        });
+        console.log('[OnboardingService] KRA e-sign request generated:', kraESignResult.documentId);
+      }
+
+      // Update application with e-sign details, UCC, step, and attempt count
       await this.applicationService.updateApplication(applicationId, {
-        eSignatureId: eSignResult.eSignId,
+        ucc,
+        eSignatureId: eSignResult.documentId,
+        eSignDetails: {},
+        eSignedAt: new Date(),
+        eSignatureCompleted: false,
         eSignAttempt: application.eSignAttempt + 1,
         locationCapturedAt: new Date(),
         location: request.location,
+        currentStep: OnboardingStep.AADHAAR_E_SIGN_DOCUMENTS,
+        nextStep: OnboardingStep.AADHAAR_E_SIGN_DOCUMENTS,
+        kraEsignRequired: isKRASigningRequired,
+        ...(kraSignatureId && { kraSignatureId }),
       });
 
       return {
         success: true,
         message: 'E-Sign request generated successfully',
-        data: {
-          eSignId: eSignResult.eSignId,
-          redirectUrl: eSignResult.redirectUrl,
-        },
+        data: response,
       };
     } catch (error) {
       console.error('[OnboardingService] Generate E-Sign error:', error);
       return { success: false, message: 'Failed to generate E-Sign request' };
     }
+  }
+
+  /**
+   * Derives a Unique Client Code (UCC) from the applicant's PAN.
+   * Re-uses the existing userId/ucc if one has already been assigned.
+   */
+  private generateUCC(pan: string): string {
+    if (!pan) return '';
+    // PAN is already unique per individual; use it directly as the client code.
+    return pan.toUpperCase();
   }
 
   /**
@@ -1806,7 +1937,7 @@ export class OnboardingService {
       }
 
       // Check E-Sign status
-      const eSignStatus = await this.digioClient.getESignStatus(application.eSignatureId);
+      const eSignStatus = await ESignClientFactory.getClient().getESignStatus(application.eSignatureId);
 
       if (eSignStatus.status !== 'completed') {
         return { success: false, message: 'E-Sign not completed yet' };
