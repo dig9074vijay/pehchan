@@ -7,11 +7,9 @@ export interface LoginCredentials {
 }
 
 export interface LoginResponse {
-  success?: boolean;
-  token?: string;
-  applicationId?: string;
-  message?: string;
-  requiresOTP?: boolean;
+  success: boolean;
+  token: string;
+  message: string;
 }
 
 export interface OTPVerificationRequest {

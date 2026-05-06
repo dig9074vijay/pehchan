@@ -6,6 +6,7 @@ import { redisClientManager } from '../utils/RedisClientManager';
 import { LOGIN_FLOW, ONBOARDING_STEP, OTP_CHANNELS, SIGNUP_FLOW } from '../constants/AppConstants';
 import { OTPClient } from '../client/OTPClient';
 import { LoginCredentials, LoginResponse } from '../types';
+import { ErrorResponse, OTPVerifiedResponse } from '../dto/common.dto';
 
 @Service()
 export class KYCService {
@@ -19,7 +20,7 @@ export class KYCService {
   @Inject()
   private otpClient!: OTPClient;
 
-  async login(credentials: LoginCredentials): Promise<LoginResponse> {
+  async login(credentials: LoginCredentials): Promise<LoginResponse | ErrorResponse> {
     try {
       const { phone } = credentials;
 
@@ -67,6 +68,7 @@ export class KYCService {
       const jwtUtils = new JWTUtils({ secret: process.env.JWT_SECRET!, expiresIn: '7d' });
       const token = jwtUtils.generateToken({ mobile }, { expiresIn: '5m' }); // Generate a temporary token for OTP verification
       return {
+        success: true,
         token,
         message: `OTP sent to ${mobile}`,
       };
@@ -87,7 +89,7 @@ export class KYCService {
       };
     }
   }
-  async resendMobileOTP(mobile: string): Promise<{ success: boolean; message: string; token?: string }> {
+  async resendMobileOTP(mobile: string): Promise<LoginResponse | ErrorResponse> {
     try {
       const otpResult = await this.otpClient.sendOTP(mobile, OTP_CHANNELS.SMS);
 
@@ -131,7 +133,7 @@ export class KYCService {
   /**
    * Verify mobile OTP with authentication
    */
-  async verifyMobileOTP(mobile: string, otp: string): Promise<{ success: boolean; message: string; token?: string; user?: any }> {
+  async verifyMobileOTP(mobile: string, otp: string): Promise<OTPVerifiedResponse | ErrorResponse> {
     try {
       const requestId = await this.redis.get(`otp_request:${mobile}`);
 

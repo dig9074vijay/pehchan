@@ -39,6 +39,7 @@ import { CKycError } from '../classes/CKycError';
 import { KraError } from '../classes/KraError';
 import type { KraKycData } from '../types/kra.types';
 import { CKycErrorCode, KraErrorCode } from '../enums/KYCEnums';
+import { ErrorResponse, UserResponse } from '../dto/common.dto';
 
 @Service()
 export class OnboardingService {
@@ -82,7 +83,7 @@ export class OnboardingService {
   /**
    * Add email to user's application
    */
-  async addEmail(applicationId: string, email: string): Promise<{ success: boolean; message: string; user?: any }> {
+  async addEmail(applicationId: string, email: string): Promise<UserResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -175,7 +176,7 @@ export class OnboardingService {
   /**
    * Verify email OTP
    */
-  async verifyEmailOTP(applicationId: string, email: string, otp: string): Promise<{ success: boolean; message: string; user?: any }> {
+  async verifyEmailOTP(applicationId: string, email: string, otp: string): Promise<UserResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -255,12 +256,7 @@ export class OnboardingService {
   /**
    * Verify PAN number and DOB
    */
-  async verifyPanNumber(
-    applicationId: string,
-    panNumber: string,
-    dob: string,
-    fullName?: string
-  ): Promise<{ success: boolean; message: string; user?: any }> {
+  async verifyPanNumber(applicationId: string, panNumber: string, dob: string, fullName?: string): Promise<UserResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {

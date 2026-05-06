@@ -1,5 +1,6 @@
 import { OnboardingService } from '../services/OnboardingService';
 import { Get, JsonController, Post, Body, HttpCode, Param, Req, UseBefore } from 'routing-controllers';
+import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 import { Inject, Service } from 'typedi';
 import { AuthMiddleware } from '../middlewares/AuthMiddleware';
 import { CurrentUser, UserPayload } from '../decorators/CurrentUser';
@@ -11,41 +12,91 @@ import {
   WorkflowVerificationRequest,
   EmailRequest,
   EmailVerificationRequest,
-} from '../types';
+  UserResponse,
+  DataResponse,
+  ErrorResponse,
+} from '../dto/common.dto';
 
 @Service()
 @UseBefore(AuthMiddleware)
 @JsonController('/user')
+@OpenAPI({ security: [{ BearerAuth: [] }] })
 export class OnboardingController {
   @Inject()
   private onboardingService!: OnboardingService;
 
-  /**
-   * Email Verification
-   */
   @Post('/add-email')
   @HttpCode(200)
-  public async addEmail(@CurrentUser() user: UserPayload, @Body() body: EmailRequest): Promise<any> {
+  @OpenAPI({
+    summary: 'Add email to application',
+    description: 'Associate an email address with the user application and send verification OTP',
+    tags: ['User Onboarding'],
+  })
+  @ResponseSchema(UserResponse, { description: 'Email added and OTP sent successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid email' })
+  public async addEmail(@CurrentUser() user: UserPayload, @Body() body: EmailRequest): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.addEmail(user.applicationId!, body.email);
   }
 
   @Post('/verify-email')
   @HttpCode(200)
-  public async verifyEmailOTP(@CurrentUser() user: UserPayload, @Body() body: EmailVerificationRequest): Promise<any> {
+  @OpenAPI({
+    summary: 'Verify email OTP',
+    description: 'Verify the OTP sent to the email address',
+    tags: ['User Onboarding'],
+  })
+  @ResponseSchema(UserResponse, { description: 'Email verified successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid OTP or email' })
+  public async verifyEmailOTP(
+    @CurrentUser() user: UserPayload,
+    @Body() body: EmailVerificationRequest
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.verifyEmailOTP(user.applicationId!, body.email, body.otp);
   }
 
-  /**
-   * PAN Verification Steps
-   */
   @Post('/pan-number')
   @HttpCode(200)
-  public async verifyPanNumber(@CurrentUser() user: UserPayload, @Body() body: PANVerificationRequest): Promise<any> {
+  @OpenAPI({
+    summary: 'Verify PAN Number',
+    description: 'Validates PAN card with official registry, extracts user details, and checks KRA/CKYC status',
+    tags: ['User Onboarding', 'PAN Verification'],
+  })
+  @ResponseSchema(UserResponse, {
+    description: 'PAN verified successfully',
+  })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid PAN or details mismatch' })
+  public async verifyPanNumber(
+    @CurrentUser() user: UserPayload,
+    @Body() body: PANVerificationRequest
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.verifyPanNumber(user.applicationId!, body.pan, body.dateOfBirth, body.fullName);
   }
 
   @Post('/pan-proof-upload')
   @HttpCode(200)
+  @OpenAPI({
+    summary: 'Upload PAN card image',
+    description: 'Upload PAN card image for verification',
+    tags: ['User Onboarding', 'PAN Verification'],
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          schema: {
+            type: 'object',
+            properties: {
+              pan: {
+                type: 'string',
+                format: 'binary',
+                description: 'PAN card image file',
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(DataResponse, { description: 'PAN image uploaded successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid or missing image' })
   public async uploadPanImage(@CurrentUser() user: UserPayload, @Req() request: any): Promise<any> {
     const files = request.files || [];
 
@@ -64,16 +115,48 @@ export class OnboardingController {
 
   @Post('/confirm-pan')
   @HttpCode(200)
-  public async confirmPanDetails(@CurrentUser() user: UserPayload): Promise<any> {
+  @OpenAPI({
+    summary: 'Confirm PAN details',
+    description: 'Confirm PAN verification details and proceed to next step',
+    tags: ['User Onboarding', 'PAN Verification'],
+  })
+  @ResponseSchema(UserResponse, { description: 'PAN details confirmed' })
+  public async confirmPanDetails(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.confirmPanDetails(user.applicationId!);
   }
 
-  /**
-   * Aadhaar Verification
-   */
   @Post('/aadhaar-card')
   @HttpCode(200)
-  public async verifyAadhaarCard(@CurrentUser() user: UserPayload, @Req() request: any): Promise<any> {
+  @OpenAPI({
+    summary: 'Verify Aadhaar card',
+    description: 'Upload front and back images of Aadhaar card for verification',
+    tags: ['User Onboarding', 'Aadhaar Verification'],
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          schema: {
+            type: 'object',
+            properties: {
+              front: {
+                type: 'string',
+                format: 'binary',
+                description: 'Aadhaar front image',
+              },
+              back: {
+                type: 'string',
+                format: 'binary',
+                description: 'Aadhaar back image',
+              },
+            },
+            required: ['front', 'back'],
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(UserResponse, { description: 'Aadhaar verified successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid or missing images' })
+  public async verifyAadhaarCard(@CurrentUser() user: UserPayload, @Req() request: any): Promise<UserResponse | ErrorResponse> {
     const files = request.files || [];
 
     if (!files || files.length < 2) {
@@ -90,61 +173,123 @@ export class OnboardingController {
     return await this.onboardingService.verifyAadhaarCard(user.applicationId!, front.buffer, back.buffer);
   }
 
-  /**
-   * Personal Details
-   */
   @Post('/personal-details')
   @HttpCode(200)
-  public async updatePersonalDetails(@CurrentUser() user: UserPayload, @Body() body: PersonalDetails): Promise<any> {
+  @OpenAPI({
+    summary: 'Update personal details',
+    description: 'Update user personal information including gender, marital status, occupation, etc.',
+    tags: ['User Onboarding'],
+  })
+  @ResponseSchema(UserResponse, { description: 'Personal details updated successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid details' })
+  public async updatePersonalDetails(
+    @CurrentUser() user: UserPayload,
+    @Body() body: PersonalDetails
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.updatePersonalDetails(user.applicationId!, body as any);
   }
 
-  /**
-   * Bank Verification
-   */
   @Post('/add-bank-account')
   @HttpCode(200)
-  public async verifyBankAccount(@CurrentUser() user: UserPayload, @Body() body: BankAccountRequest): Promise<any> {
+  @OpenAPI({
+    summary: 'Add bank account',
+    description: 'Verify and add bank account for trading settlements',
+    tags: ['User Onboarding', 'Bank Verification'],
+  })
+  @ResponseSchema(UserResponse, { description: 'Bank account verified successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Bank verification failed' })
+  public async verifyBankAccount(
+    @CurrentUser() user: UserPayload,
+    @Body() body: BankAccountRequest
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.verifyBankAccount(user.applicationId!, body as any);
   }
 
   @Post('/rpd-verification')
   @HttpCode(200)
-  public async createRPDRequest(@CurrentUser() user: UserPayload): Promise<any> {
+  @OpenAPI({
+    summary: 'Create RPD request',
+    description: 'Create Rapid Penny Drop verification request',
+    tags: ['User Onboarding', 'Bank Verification'],
+  })
+  @ResponseSchema(UserResponse, { description: 'RPD request created' })
+  public async createRPDRequest(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.createRPDRequest(user.applicationId!);
   }
 
   @Get('/rpd-verification')
   @HttpCode(200)
-  public async getRPDStatus(@CurrentUser() user: UserPayload): Promise<any> {
+  @OpenAPI({
+    summary: 'Get RPD status',
+    description: 'Get current status of Rapid Penny Drop verification',
+    tags: ['User Onboarding', 'Bank Verification'],
+  })
+  @ResponseSchema(UserResponse, { description: 'RPD status retrieved' })
+  public async getRPDStatus(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.getRPDStatus(user.applicationId!);
   }
 
-  /**
-   * Workflow Management
-   */
   @Post('/initiate-workflow/:workflow')
   @HttpCode(200)
-  public async initiateWorkflow(@CurrentUser() user: UserPayload, @Param('workflow') workflow: string): Promise<any> {
+  @OpenAPI({
+    summary: 'Initiate workflow',
+    description: 'Initiate a verification workflow (e.g., liveness detection, document verification)',
+    tags: ['User Onboarding', 'Workflows'],
+    parameters: [
+      {
+        in: 'path',
+        name: 'workflow',
+        required: true,
+        schema: { type: 'string' },
+        description: 'Workflow type',
+      },
+    ],
+  })
+  @ResponseSchema(UserResponse, { description: 'Workflow initiated' })
+  public async initiateWorkflow(
+    @CurrentUser() user: UserPayload,
+    @Param('workflow') workflow: string
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.initiateWorkflow(user.applicationId!, workflow as any);
   }
 
   @Post('/verify-workflow/:workflow')
   @HttpCode(200)
+  @OpenAPI({
+    summary: 'Verify workflow',
+    description: 'Submit workflow verification result',
+    tags: ['User Onboarding', 'Workflows'],
+    parameters: [
+      {
+        in: 'path',
+        name: 'workflow',
+        required: true,
+        schema: { type: 'string' },
+        description: 'Workflow type',
+      },
+    ],
+  })
+  @ResponseSchema(UserResponse, { description: 'Workflow verified' })
   public async verifyWorkflow(
     @CurrentUser() user: UserPayload,
     @Param('workflow') workflow: string,
     @Body() body: WorkflowVerificationRequest
-  ): Promise<any> {
-    return await this.onboardingService.verifyWorkflow(user.applicationId!, workflow as any, body.requestId);
+  ): Promise<UserResponse | ErrorResponse> {
+    return await this.onboardingService.verifyWorkflow(user.applicationId!, workflow as any, body.requestId || '');
   }
 
-  /**
-   * Declaration
-   */
   @Post('/declaration')
   @HttpCode(200)
-  public async updateDeclaration(@CurrentUser() user: UserPayload, @Body() body: FullDeclarationRequest): Promise<any> {
+  @OpenAPI({
+    summary: 'Update declaration',
+    description: 'Submit regulatory declaration and compliance information',
+    tags: ['User Onboarding'],
+  })
+  @ResponseSchema(UserResponse, { description: 'Declaration updated successfully' })
+  public async updateDeclaration(
+    @CurrentUser() user: UserPayload,
+    @Body() body: FullDeclarationRequest
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.updateDeclaration(user.applicationId!, body as any);
   }
 
@@ -153,7 +298,7 @@ export class OnboardingController {
    */
   @Post('/add-signature')
   @HttpCode(200)
-  public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any): Promise<any> {
+  public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any): Promise<UserResponse | ErrorResponse> {
     const files = request.files || [];
 
     if (!files || files.length === 0) {
@@ -178,13 +323,13 @@ export class OnboardingController {
     @CurrentUser() user: UserPayload,
     @Body()
     body: { name: string; relation: string; dateOfBirth: string; percentage: number; guardianName?: string; guardianRelation?: string }
-  ): Promise<any> {
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.addNominee(user.applicationId!, body as any);
   }
 
   @Post('/skip-nominee')
   @HttpCode(200)
-  public async skipNominee(@CurrentUser() user: UserPayload): Promise<any> {
+  public async skipNominee(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.skipNominee(user.applicationId!);
   }
 
@@ -196,7 +341,7 @@ export class OnboardingController {
   public async setupIncomeProof(
     @CurrentUser() user: UserPayload,
     @Body() body: { documentType?: string; skipIncomeProof?: boolean; useAccountAggregator?: boolean }
-  ): Promise<any> {
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.setupIncomeProof(user.applicationId!, body);
   }
 
@@ -206,7 +351,10 @@ export class OnboardingController {
    */
   @Post('/income-proof/financial-data')
   @HttpCode(200)
-  public async requestFinancialData(@CurrentUser() user: UserPayload, @Body() body: { numberOfMonths: number }): Promise<any> {
+  public async requestFinancialData(
+    @CurrentUser() user: UserPayload,
+    @Body() body: { numberOfMonths: number }
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.requestFinancialData(user.applicationId!, body.numberOfMonths);
   }
 
@@ -218,7 +366,7 @@ export class OnboardingController {
   public async generateESignRequest(
     @CurrentUser() user: UserPayload,
     @Body() body: { dateOfBirth: string; location: { latitude: number; longitude: number; accuracy: number } }
-  ): Promise<any> {
+  ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.generateESignRequest(user.applicationId!, {
       applicationId: user.applicationId!,
       dateOfBirth: body.dateOfBirth,
@@ -228,7 +376,7 @@ export class OnboardingController {
 
   @Post('/initiate-verification')
   @HttpCode(200)
-  public async verifyESignCompletion(@CurrentUser() user: UserPayload): Promise<any> {
+  public async verifyESignCompletion(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.verifyESignCompletion(user.applicationId!);
   }
 
