@@ -7,9 +7,10 @@ import http from 'http';
 import process from 'process';
 import multer from 'multer';
 import swaggerUi from 'swagger-ui-express';
-import { swaggerSpec } from './config/swagger';
+import { generateSwaggerSpec } from './config/swagger';
 import { KYCController } from './controllers/KYCController';
 import { OnboardingController } from './controllers/OnboardingController';
+import { OnboardingPublicController } from './controllers/OnboardingPublicController';
 import { UtilityController } from './controllers/UtilityController';
 import { EmployeeController } from './controllers/EmployeeController';
 import { ReKYCController } from './controllers/ReKYCController';
@@ -37,22 +38,6 @@ export class ApplicationServer {
     // Create Express app first
     const app: express.Application = express();
 
-    // Swagger UI setup
-    app.use(
-      '/api-docs',
-      swaggerUi.serve,
-      swaggerUi.setup(swaggerSpec, {
-        customCss: '.swagger-ui .topbar { display: none }',
-        customSiteTitle: 'Pehchan KYC API Documentation',
-      })
-    );
-
-    // Swagger JSON endpoint
-    app.get('/api-docs.json', (_req, res) => {
-      res.setHeader('Content-Type', 'application/json');
-      res.send(swaggerSpec);
-    });
-
     // Add multer middleware BEFORE routing-controllers registers routes
     app.use(upload.any());
 
@@ -67,6 +52,7 @@ export class ApplicationServer {
       controllers: [
         KYCController,
         OnboardingController,
+        OnboardingPublicController,
         UtilityController,
         EmployeeController,
         ReKYCController,
@@ -76,6 +62,25 @@ export class ApplicationServer {
       ],
       middlewares: [RateLimitErrorHandler],
       defaultErrorHandler: false,
+    });
+
+    // Generate swagger spec AFTER controllers are registered
+    const swaggerSpec = generateSwaggerSpec();
+
+    // Swagger UI setup
+    app.use(
+      '/api-docs',
+      swaggerUi.serve,
+      swaggerUi.setup(swaggerSpec, {
+        customCss: '.swagger-ui .topbar { display: none }',
+        customSiteTitle: 'Pehchan KYC API Documentation',
+      })
+    );
+
+    // Swagger JSON endpoint
+    app.get('/api-docs.json', (_req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.send(swaggerSpec);
     });
 
     const appPort = process.env.APP_PORT || 3000;

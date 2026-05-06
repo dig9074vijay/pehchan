@@ -87,13 +87,17 @@ export class DigioClient {
     _signingCoordinates: { x: number; y: number; page: number }[]
   ): Promise<{
     eSignId: string;
+    token: string;
     redirectUrl: string;
   }> {
     console.log('[DigioClient] Generating E-sign request for application:', applicationId);
 
+    const eSignId = `ESIGN_${applicationId}_${Date.now()}`;
+    const token = `TOKEN_${Buffer.from(`${eSignId}:${Date.now()}`).toString('base64')}`;
     return {
-      eSignId: `ESIGN_${applicationId}_${Date.now()}`,
-      redirectUrl: `https://mock-esign.digio.in/#/gateway/login/${applicationId}`,
+      eSignId,
+      token,
+      redirectUrl: `https://mock-esign.digio.in/#/gateway/login/${eSignId}`,
     };
   }
 

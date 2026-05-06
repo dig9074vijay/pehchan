@@ -7,7 +7,6 @@
 
 import { DataSourceOptions } from 'typeorm';
 import { DEVELOPMENT, nodeEnv, PRODUCTION } from './constants/AppConstants';
-import * as path from 'path';
 import 'dotenv/config';
 
 export const DATABASE_CONNECTIONS = [
@@ -20,15 +19,22 @@ export const DATABASE_CONNECTIONS = [
       username: process.env.DB_USER,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-      synchronize: true,
-      migrationsRun: true,
+      synchronize: false,
+      migrationsRun: false,
       logging: nodeEnv != PRODUCTION,
-      entities: [nodeEnv === DEVELOPMENT ? path.join(__dirname, 'Entity/**/*.ts') : path.join(__dirname, 'Entity/**/*.js')],
-      migrations: [nodeEnv === DEVELOPMENT ? path.join(__dirname, 'migrations/**/*.ts') : path.join(__dirname, 'migrations/**/*.js')],
-      subscribers: [nodeEnv === DEVELOPMENT ? path.join(__dirname, 'subscribers/**/*.ts') : path.join(__dirname, 'subscribers/**/*.js')],
+      entities: [__dirname + '/Entity/**/*.{js,ts}'],
+      migrations: [__dirname + '/migrations/**/*.{js,ts}'],
+      subscribers: [__dirname + '/subscribers/**/*.{js,ts}'],
+      ssl: nodeEnv === DEVELOPMENT ? false : true,
       extra: {
-        poolSize: 20,
-        connectionTimeoutMillis: 5000,
+        ssl:
+          nodeEnv === DEVELOPMENT
+            ? false
+            : {
+                rejectUnauthorized: false,
+              },
+        poolSize: 100,
+        connectionTimeoutMillis: 10000,
       },
     } as DataSourceOptions,
   },

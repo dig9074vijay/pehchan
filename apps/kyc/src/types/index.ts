@@ -20,5 +20,8 @@ export * from './admin.types';
 // Analytics types
 export * from './analytics.types';
 
+// Account Aggregator types
+export * from './accountAggregator.types';
+
 // CKYC types
 export * from './ckyc.types';
