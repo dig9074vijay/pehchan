@@ -171,6 +171,7 @@ export class HyperVergeBankUtilityClient extends BaseBankUtilityClient {
   protected parseGetRpdStatusResponse(data: unknown): RpdStatusResult {
     const res = data as HyperVergeRpdStatusResponse;
 
+    console.log(`[${this.config.logPrefix}] RPD status response: ${JSON.stringify(res)}`);
     // Infrastructure / auth failures — throw so the service can handle them
     if (res.statusCode === 401 || res.statusCode === 403 || res.statusCode === 500) {
       const msg = typeof res.error === 'string' ? res.error : (res.message ?? `HTTP ${res.statusCode}`);

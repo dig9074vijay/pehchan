@@ -107,13 +107,6 @@ export interface Nominee {
   guardianRelation?: string;
 }
 
-export interface BankVerificationRequest {
-  accountNumber: string;
-  ifsc: string;
-  accountHolderName: string;
-  accountType: AccountType;
-}
-
 export interface BankAccountRequest {
   accountNumber: string;
   ifsc: string;
@@ -198,7 +191,7 @@ export interface ESignRequest {
 export interface IncomeProofRequest {
   documentType?: string;
   skipIncomeProof?: boolean;
-  useAccountAggregator?: boolean;
+  account_aggregator_flow?: boolean;
   password?: string;
   fileBuffer?: Buffer;
 }

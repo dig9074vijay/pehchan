@@ -24,3 +24,21 @@ export interface AccountAggregatorFIResult {
   /** Raw provider response stored as-is for audit and debugging */
   metadata?: Record<string, unknown>;
 }
+
+export interface AccountAggregatorFIStatusResult {
+  /** Top-level FI request status, e.g. "READY", "PENDING", "FAILED" */
+  fiRequestStatus: string;
+  accounts: Array<{ linkRefNumber: string; status: string }>;
+  /** Raw provider response stored as-is for audit and debugging */
+  raw?: Record<string, unknown>;
+}
+
+export interface AccountAggregatorFIDataResult {
+  accounts: Array<{
+    linkRefNumber: string;
+    status: string;
+    data?: Record<string, unknown>;
+  }>;
+  /** Raw provider response stored as-is for audit and debugging */
+  raw?: Record<string, unknown>;
+}

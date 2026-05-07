@@ -1,6 +1,11 @@
 import axios, { type AxiosInstance } from 'axios';
 import type { IAccountAggregatorClient } from '../../interfaces/AccountAggregatorClient';
-import type { AccountAggregatorConsentResult, AccountAggregatorFIResult } from '../../types/accountAggregator.types';
+import type {
+  AccountAggregatorConsentResult,
+  AccountAggregatorFIResult,
+  AccountAggregatorFIStatusResult,
+  AccountAggregatorFIDataResult,
+} from '../../types/accountAggregator.types';
 import { HttpRequest } from '../../interfaces/HttpRequest';
 import { HttpMethod } from '../../enums/HttpEnums';
 
@@ -10,6 +15,8 @@ export interface AccountAggregatorProviderConfig {
   endPoints: {
     createConsent: string;
     fiRequest: string;
+    fiStatus: string;
+    fiData: string;
   };
   /**
    * IMPORTANT: only static, non-changing values.
@@ -69,6 +76,23 @@ export abstract class BaseAccountAggregatorClient implements IAccountAggregatorC
   ): HttpRequest;
   protected abstract parseFIResponse(data: unknown): AccountAggregatorFIResult;
 
+  protected abstract buildFIStatusRequest(
+    request: HttpRequest,
+    phone: string,
+    applicationId: string,
+    consentMetadata: Record<string, unknown>
+  ): HttpRequest;
+  protected abstract parseFIStatusResponse(data: unknown): AccountAggregatorFIStatusResult;
+
+  protected abstract buildFIDataRequest(
+    request: HttpRequest,
+    phone: string,
+    applicationId: string,
+    consentId: string,
+    sessionId: string
+  ): HttpRequest;
+  protected abstract parseFIDataResponse(data: unknown): AccountAggregatorFIDataResult;
+
   /**
    * Map raw consent creation response to AccountAggregatorConsentResult.
    * Throw a plain Error on infrastructure failure.
@@ -102,5 +126,34 @@ export abstract class BaseAccountAggregatorClient implements IAccountAggregatorC
       consentMetadata
     );
     return this.parseFIResponse(await this.execute<unknown>(req));
+  }
+
+  /** @throws Error on infrastructure failure */
+  async getFIStatus(
+    phone: string,
+    applicationId: string,
+    consentMetadata: Record<string, unknown>
+  ): Promise<AccountAggregatorFIStatusResult> {
+    console.log(`[${this.config.logPrefix}] Fetching FI status for applicationId: ${applicationId}`);
+    const req = this.buildFIStatusRequest(
+      { path: this.config.endPoints.fiStatus, method: HttpMethod.POST, headers: { ...this.config.headers } },
+      phone,
+      applicationId,
+      consentMetadata
+    );
+    return this.parseFIStatusResponse(await this.execute<unknown>(req));
+  }
+
+  /** @throws Error on infrastructure failure */
+  async getFIData(phone: string, applicationId: string, consentId: string, sessionId: string): Promise<AccountAggregatorFIDataResult> {
+    console.log(`[${this.config.logPrefix}] Fetching FI data for applicationId: ${applicationId}`);
+    const req = this.buildFIDataRequest(
+      { path: this.config.endPoints.fiData, method: HttpMethod.POST, headers: { ...this.config.headers } },
+      phone,
+      applicationId,
+      consentId,
+      sessionId
+    );
+    return this.parseFIDataResponse(await this.execute<unknown>(req));
   }
 }
