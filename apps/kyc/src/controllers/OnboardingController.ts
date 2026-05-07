@@ -445,6 +445,95 @@ export class OnboardingController {
    */
   @Post('/e-sign-documents')
   @HttpCode(200)
+  @OpenAPI({
+    summary: 'Generate e-sign request',
+    description: `Generates a HyperVerge e-sign request for the KYC document.
+
+Prerequisites (must be completed before calling):
+- Email verified
+- PAN verified
+- Bank account verified
+- Signature uploaded
+- For F&O segment: income proof uploaded
+
+The endpoint reverse-geocodes the provided coordinates to confirm the user is in India, then generates a signed document URL via HyperVerge e-sign. If KRA e-sign is also required, a second e-sign entry is returned in the response array.
+
+**Attempt limit**: Maximum 3 attempts allowed.`,
+    tags: ['User Onboarding', 'E-Sign'],
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['dateOfBirth', 'location'],
+            properties: {
+              dateOfBirth: {
+                type: 'string',
+                format: 'date',
+                example: '1990-01-15',
+                description: 'Applicant date of birth (YYYY-MM-DD)',
+              },
+              location: {
+                type: 'object',
+                required: ['latitude', 'longitude', 'accuracy'],
+                properties: {
+                  latitude: { type: 'number', example: 28.6139 },
+                  longitude: { type: 'number', example: 77.209 },
+                  accuracy: { type: 'number', example: 10.5, description: 'GPS accuracy in metres' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    responses: {
+      '200': {
+        description: 'E-sign request generated successfully',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'E-Sign request generated successfully' },
+                data: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      eSignRequestID: { type: 'string', example: 'app123_kyc_1714987654321' },
+                      identifier: { type: 'string', example: 'KYC' },
+                      signUrl: { type: 'string', example: 'https://ind-engine.thomas.hyperverge.co/esign?token=...' },
+                      name: { type: 'string', example: 'John Doe' },
+                      signed: { type: 'boolean', example: false },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      '400': {
+        description: 'Prerequisite not met or validation error',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: false },
+                message: { type: 'string', example: 'Email not verified' },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(UserResponse, { description: 'E-sign request(s) generated' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Prerequisite not met or validation error' })
   public async generateESignRequest(
     @CurrentUser() user: UserPayload,
     @Body() body: { dateOfBirth: string; location: { latitude: number; longitude: number; accuracy: number } }
@@ -458,6 +547,58 @@ export class OnboardingController {
 
   @Post('/initiate-verification')
   @HttpCode(200)
+  @OpenAPI({
+    summary: 'Verify e-sign completion',
+    description: `Checks whether the HyperVerge e-sign has been completed by the applicant and, if so, marks the application as e-signed.
+
+Call this endpoint after the user has completed signing in the HyperVerge webview (redirected back from the sign URL).
+
+On success the response includes the pre-signed S3 URL of the signed document returned by HyperVerge.`,
+    tags: ['User Onboarding', 'E-Sign'],
+    responses: {
+      '200': {
+        description: 'E-sign status response',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'E-Sign verified successfully' },
+                data: {
+                  type: 'object',
+                  properties: {
+                    signedDocumentUrl: {
+                      type: 'string',
+                      nullable: true,
+                      example: 'https://prod-audit-portal-ind.s3.ap-south-1.amazonaws.com/signed.pdf?X-Amz-Signature=...',
+                      description: 'Pre-signed S3 URL of the signed KYC document (only present when signing is complete)',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      '400': {
+        description: 'E-sign not yet completed or request not found',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: false },
+                message: { type: 'string', example: 'E-Sign not completed yet' },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(UserResponse, { description: 'E-sign verified; includes signed document URL' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'E-sign not yet completed or not found' })
   public async verifyESignCompletion(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.verifyESignCompletion(user.applicationId!);
   }
