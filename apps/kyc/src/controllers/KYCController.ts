@@ -129,7 +129,7 @@ export class KYCController {
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid OTP' })
   public async verifyMobileOTP(@Body() body: OTPVerificationRequest): Promise<OTPVerifiedResponse | ErrorResponse> {
     try {
-      const result = await this.kycService.verifyMobileOTP(body.mobile, body.otp);
+      const result = await this.kycService.verifyMobileOTP(body.phone, body.otp);
 
       return result;
     } catch (error) {

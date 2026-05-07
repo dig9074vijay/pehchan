@@ -18,13 +18,14 @@ import {
   maskPanNumber,
 } from '../utils/kycHelpers';
 import { OnboardingStep, Workflow, PANVerificationMode, AccountVerificationMode, Segment } from '../enums/KYCEnums';
-import { PersonalDetails, Declaration, Nominee, BankVerificationRequest, IncomeProofRequest, ESignRequest } from '../types';
+import { PersonalDetails, Declaration, Nominee, IncomeProofRequest, ESignRequest } from '../types';
 import { DigioClient } from '../client/DigioClient';
 import { ESignClientFactory } from '../client/factories/ESignClientFactory';
 import type { IESignClient, ESignCoordinate } from '../interfaces/ESignClient';
 import { SetuClient } from '../client/SetuClient';
 import { BankClient } from '../client/BankClient';
 import { AccountAggregatorClientFactory } from '../client/factories/AccountAggregatorClientFactory';
+import type { AccountAggregatorFIStatusResult, AccountAggregatorFIDataResult } from '../types/accountAggregator.types';
 import { StorageClient } from '../client/StorageClient';
 import { MapboxClient } from '../client/MapboxClient';
 import { NotificationClient } from '../client/NotificationClient';
@@ -39,7 +40,17 @@ import { CKycError } from '../classes/CKycError';
 import { KraError } from '../classes/KraError';
 import type { KraKycData } from '../types/kra.types';
 import { CKycErrorCode, KraErrorCode } from '../enums/KYCEnums';
-import { ErrorResponse, UserResponse } from '../dto/common.dto';
+import {
+  BankAccountRequest,
+  ErrorResponse,
+  FinancialDataRequestResponse,
+  IncomeProofAAConsentResponse,
+  IncomeProofStatusResponse,
+  RPDCreateResponse,
+  RPDStatusResponse,
+  UserResponse,
+} from '../dto/common.dto';
+import { PennyDropResult } from '../types/bank.types';
 
 @Service()
 export class OnboardingService {
@@ -908,11 +919,9 @@ export class OnboardingService {
   /**
    * Bank Account Verification - Penny Drop
    */
-  async verifyBankAccount(
-    applicationId: string,
-    request: BankVerificationRequest
-  ): Promise<{ success: boolean; message: string; data?: any }> {
+  async verifyBankAccount(applicationId: string, request: BankAccountRequest): Promise<{ success: boolean; message: string; data?: any }> {
     try {
+      const { beneficiaryAccount, beneficiaryIFSC, beneficiaryName, beneficiaryAccountType } = request;
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
         return { success: false, message: 'Application not found' };
@@ -929,22 +938,22 @@ export class OnboardingService {
       }
 
       // Validate and lookup IFSC code
-      if (!validateIFSC(request.ifsc)) {
+      if (!validateIFSC(beneficiaryIFSC)) {
         return { success: false, message: 'Invalid IFSC code' };
       }
 
-      const bankDetails = await this.bankClient.lookupIFSC(request.ifsc);
+      const bankDetails = await this.bankClient.lookupIFSC(beneficiaryIFSC);
 
       // Perform penny drop verification via BankUtilityClient
       const bankUtilityClient = BankUtilityClientFactory.getClient();
       const pennyDropRequest = {
-        beneficiaryAccountNo: request.accountNumber,
-        beneficiaryIfsc: request.ifsc,
-        beneficiaryName: request.accountHolderName,
-        beneficiaryAccountType: request.accountType || 'SAVINGS',
+        beneficiaryAccountNo: beneficiaryAccount,
+        beneficiaryIfsc: beneficiaryIFSC,
+        beneficiaryName: beneficiaryName,
+        beneficiaryAccountType: beneficiaryAccountType,
       };
 
-      let verificationResult;
+      let verificationResult: PennyDropResult;
       try {
         verificationResult = await bankUtilityClient.verifyBankAccountPennyDrop(applicationId, pennyDropRequest);
       } catch (error) {
@@ -983,9 +992,9 @@ export class OnboardingService {
         bank: bankDetails.bank,
         branch: bankDetails.branch,
         address: bankDetails.address,
-        accountType: (request.accountType || 'SAVINGS').toUpperCase(),
-        accountNumber: request.accountNumber,
-        ifsc: request.ifsc,
+        accountType: beneficiaryAccountType.toUpperCase(),
+        accountNumber: beneficiaryAccount,
+        ifsc: beneficiaryIFSC,
         micr: bankDetails.micr,
         pincode,
         accountHolderName: verificationResult.beneficiaryNameWithBank,
@@ -995,6 +1004,9 @@ export class OnboardingService {
       // Update application
       await this.applicationService.updateApplication(applicationId, {
         accounts: [bankAccount],
+        bankAccountNumber: beneficiaryAccount,
+        bankIfscCode: beneficiaryIFSC,
+        bankBranch: bankDetails.branch,
         isBankAccountVerified: true,
         bankNameMatchScore: nameMatchScore,
         bankVerificationAttempts: application.bankVerificationAttempts + 1,
@@ -1023,7 +1035,7 @@ export class OnboardingService {
    * RPD does NOT require bank details from the user upfront — the provider generates a UPI
    * payment link and the bank account details are returned only after the user pays.
    */
-  async createRPDRequest(applicationId: string): Promise<{ success: boolean; message: string; data?: any }> {
+  async createRPDRequest(applicationId: string): Promise<RPDCreateResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1104,11 +1116,16 @@ export class OnboardingService {
    *   FAILURE  ← "FAILURE" | "EXPIRED"  (payment failed or link expired)
    *   PENDING  ← everything else (payment not yet attempted / in-progress)
    */
-  async getRPDStatus(applicationId: string): Promise<{ success: boolean; message: string; data?: any }> {
+  async getRPDStatus(applicationId: string): Promise<RPDStatusResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application || !application.rpdId) {
         return { success: false, message: 'RPD request not found' };
+      }
+
+      const stepValidation = validateStep(application.currentStep, OnboardingStep.BANK_DETAILS);
+      if (!stepValidation.valid) {
+        return { success: false, message: stepValidation.error! };
       }
 
       const bankClient = BankUtilityClientFactory.getClient();
@@ -1189,6 +1206,9 @@ export class OnboardingService {
 
       const updatePayload: Parameters<typeof this.applicationService.updateApplication>[1] = {
         accounts: [bankAccount],
+        bankAccountNumber: bankData.accountNumber,
+        bankIfscCode: bankData.ifsc,
+        bankBranch: bankData.branch,
         bankNameMatchScore: nameMatchScore,
         isBankAccountVerified: status === 'SUCCESS',
         rpdStatus: status,
@@ -1468,7 +1488,7 @@ export class OnboardingService {
    * 2. Account Aggregator (Setu consent creation)
    * 3. Document Upload (PDF with optional password encryption)
    */
-  async setupIncomeProof(applicationId: string, request: IncomeProofRequest): Promise<{ success: boolean; message: string; data?: any }> {
+  async setupIncomeProof(applicationId: string, request: IncomeProofRequest): Promise<IncomeProofAAConsentResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1496,7 +1516,7 @@ export class OnboardingService {
       // Flow 2: Account Aggregator (HyperVerge)
       // Create consent request, cache consent ID, return redirection URL
       // -----------------------------------------------------------------------
-      if (request.useAccountAggregator) {
+      if (request.account_aggregator_flow) {
         // Step 1: Create account aggregator consent via factory
         const accountAggregatorClient = AccountAggregatorClientFactory.getClient();
         let consentRequest;
@@ -1624,7 +1644,7 @@ export class OnboardingService {
    * Request Financial Information data after the user has approved consent via the AA flow.
    * Reads stored consent metadata from the application and calls the AA FI Request API.
    */
-  async requestFinancialData(applicationId: string, numberOfMonths: number): Promise<{ success: boolean; message: string; data?: any }> {
+  async requestFinancialData(applicationId: string, numberOfMonths: number): Promise<FinancialDataRequestResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1677,6 +1697,86 @@ export class OnboardingService {
     } catch (error) {
       console.error('[OnboardingService] Request financial data error:', error);
       return { success: false, message: 'Failed to request financial data' };
+    }
+  }
+
+  async getIncomeProofStatus(applicationId: string): Promise<IncomeProofStatusResponse | ErrorResponse> {
+    try {
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return { success: false, message: 'Application not found' };
+      }
+
+      if (!application.accountAggregatorMetadata || Object.keys(application.accountAggregatorMetadata).length === 0) {
+        return { success: false, message: 'No account aggregator consent metadata found. Please complete the consent step first.' };
+      }
+
+      if (!application.accountAggregatorFetchId || !application.accountAggregatorConsentId) {
+        return { success: false, message: 'No FI request found. Please trigger a financial data request first.' };
+      }
+
+      // Check FI status via HyperVerge AAFIStatus API
+      const accountAggregatorClient = AccountAggregatorClientFactory.getClient();
+      let fiStatus: AccountAggregatorFIStatusResult;
+      try {
+        fiStatus = await accountAggregatorClient.getFIStatus(application.phone, applicationId, application.accountAggregatorMetadata);
+      } catch (error) {
+        console.error('[OnboardingService] Error fetching FI status:', error);
+        return { success: false, message: 'Error fetching FI status from account aggregator' };
+      }
+
+      console.log(`[OnboardingService] FI status: ${fiStatus.fiRequestStatus} for application: ${applicationId}`);
+
+      // Update the fetch status on the application
+      await this.applicationService.updateApplication(applicationId, {
+        accountAggregatorFetchStatus: fiStatus.fiRequestStatus,
+      });
+
+      // If data is ready, fetch the full financial data
+      if (fiStatus.fiRequestStatus === 'READY') {
+        let fiData: AccountAggregatorFIDataResult;
+        try {
+          fiData = await accountAggregatorClient.getFIData(
+            application.phone,
+            applicationId,
+            application.accountAggregatorConsentId,
+            application.accountAggregatorFetchId
+          );
+        } catch (error) {
+          console.error('[OnboardingService] Error fetching FI data:', error);
+          return { success: false, message: 'FI data is ready but could not be retrieved' };
+        }
+
+        console.log(`[OnboardingService] FI data fetched for application: ${applicationId}, accounts: ${fiData.accounts.length}`);
+
+        // TODO: Validate fiData.accounts and upload the data object to S3
+        // e.g. await this.storageClient.uploadDocument(`income-proof/${applicationId}/fi-data.json`, Buffer.from(JSON.stringify(fiData)));
+        // Then mark income proof as verified:
+        // await this.applicationService.updateApplication(applicationId, { isIncomeProofVerified: true });
+
+        return {
+          success: true,
+          message: 'Financial data retrieved successfully',
+          data: {
+            fiRequestStatus: fiStatus.fiRequestStatus,
+            accounts: fiData.accounts,
+            isVerified: application.isIncomeProofVerified,
+          },
+        };
+      }
+
+      return {
+        success: true,
+        message: 'Income proof status fetched',
+        data: {
+          fiRequestStatus: fiStatus.fiRequestStatus,
+          accounts: fiStatus.accounts,
+          isVerified: application.isIncomeProofVerified,
+        },
+      };
+    } catch (error) {
+      console.error('[OnboardingService] Get income proof status error:', error);
+      return { success: false, message: 'Failed to fetch income proof status' };
     }
   }
 
@@ -2150,33 +2250,6 @@ export class OnboardingService {
     } catch (error) {
       console.error('[OnboardingService] Resend email OTP error:', error);
       return { success: false, message: 'Failed to resend OTP' };
-    }
-  }
-
-  async getIncomeProofStatus(applicationId: string, consentId: string): Promise<any> {
-    try {
-      const application = await this.applicationService.getApplicationById(applicationId);
-      if (!application) {
-        return { success: false, message: 'Application not found' };
-      }
-
-      // Get consent status from Setu
-      const consentStatus = await this.setuClient.getConsentStatus(consentId);
-
-      return {
-        success: true,
-        message: 'Income proof status fetched',
-        data: {
-          status: consentStatus.status,
-          consentId: consentId,
-          approvedAt: consentStatus.approvedAt,
-          dataFetchStatus: application.accountAggregatorFetchStatus,
-          isVerified: application.isIncomeProofVerified,
-        },
-      };
-    } catch (error) {
-      console.error('[OnboardingService] Get income proof status error:', error);
-      return { success: false, message: 'Failed to fetch income proof status' };
     }
   }
 

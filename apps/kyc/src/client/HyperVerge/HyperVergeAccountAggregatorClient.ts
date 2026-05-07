@@ -3,7 +3,22 @@ import { BaseAccountAggregatorClient, AccountAggregatorProviderConfig } from '..
 import { HttpRequest } from '../../interfaces/HttpRequest';
 import { HttpMethod } from '../../enums/HttpEnums';
 import { ACCOUNT_AGGREGATOR_CONFIG } from '../../config/accountAggregatorConfig';
-import type { AccountAggregatorConsentResult, AccountAggregatorFIResult } from '../../types/accountAggregator.types';
+import type {
+  AccountAggregatorConsentResult,
+  AccountAggregatorFIResult,
+  AccountAggregatorFIStatusResult,
+  AccountAggregatorFIDataResult,
+} from '../../types/accountAggregator.types';
+
+// ---------------------------------------------------------------------------
+// Shared header shape (used across all HyperVerge AA API responses)
+// ---------------------------------------------------------------------------
+
+interface HyperVergeFIResponseHeader {
+  rid: string;
+  ts: string;
+  channelId: string;
+}
 
 // ---------------------------------------------------------------------------
 // HyperVerge Account Aggregator — Create Consent API response shape
@@ -11,20 +26,29 @@ import type { AccountAggregatorConsentResult, AccountAggregatorFIResult } from '
 // ---------------------------------------------------------------------------
 
 interface HyperVergeAAUserLogin {
-  rid: string;
-  ts: string;
-  channelId: string;
-  body: {
-    token: string;
+  statusCode: number;
+  response: {
+    header: HyperVergeFIResponseHeader;
+    body: {
+      token: string;
+    };
   };
 }
 
-interface HyperVergeAAConsentRequestPlus {
-  ecreq: string;
-  reqdate: string;
-  fi: string;
+interface HyperVergeAAConsentRequestPlusBody {
+  encryptedRequest: string;
+  requestDate: string;
+  encryptedFiuId: string;
   ConsentHandle: string;
   url: string;
+}
+
+interface HyperVergeAAConsentRequestPlus {
+  statusCode: number;
+  response: {
+    header: HyperVergeFIResponseHeader;
+    body: HyperVergeAAConsentRequestPlusBody;
+  };
 }
 
 interface HyperVergeConsentResponse {
@@ -38,12 +62,6 @@ interface HyperVergeConsentResponse {
 // HyperVerge Account Aggregator — FI Request API response shape
 // https://ind-engine.thomas.hyperverge.co/v1/AAFIRequest
 // ---------------------------------------------------------------------------
-
-interface HyperVergeFIResponseHeader {
-  rid: string;
-  ts: string;
-  channelId: string;
-}
 
 interface HyperVergeAAFIRequest {
   statusCode: string;
@@ -83,6 +101,49 @@ interface HyperVergeFIResponse {
 }
 
 // ---------------------------------------------------------------------------
+// HyperVerge Account Aggregator — FI Status API response shape
+// https://ind-engine.thomas.hyperverge.co/v1/AAFIStatus
+// ---------------------------------------------------------------------------
+
+interface HyperVergeFIStatusResponse {
+  status: string;
+  statusCode: string;
+  metaData?: { requestId: string };
+  result?: {
+    details?: {
+      header?: HyperVergeFIResponseHeader;
+      body?: {
+        fiRequestStatus: string;
+        accounts?: Array<{ linkRefNumber: string; status: string }>;
+      };
+    };
+  };
+}
+
+// ---------------------------------------------------------------------------
+// HyperVerge Account Aggregator — FI Data API response shape
+// https://ind-engine.thomas.hyperverge.co/v1/AAFIData
+// ---------------------------------------------------------------------------
+
+interface HyperVergeFIDataResponse {
+  status: string;
+  statusCode: string;
+  metaData?: { requestId: string };
+  result?: {
+    details?: {
+      header?: HyperVergeFIResponseHeader;
+      body?: {
+        accounts?: Array<{
+          linkRefNumber: string;
+          status: string;
+          data?: Record<string, unknown>;
+        }>;
+      };
+    };
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Client
 // ---------------------------------------------------------------------------
 
@@ -98,6 +159,8 @@ export class HyperVergeAccountAggregatorClient extends BaseAccountAggregatorClie
     endPoints: {
       createConsent: '/v1/AAConsentRequest',
       fiRequest: '/v1/AAFIRequest',
+      fiStatus: '/v1/AAFIStatus',
+      fiData: '/v1/AAFIData',
     },
     headers: {
       appId: ACCOUNT_AGGREGATOR_CONFIG.HYPERVERGE.CLIENT_ID,
@@ -123,15 +186,18 @@ export class HyperVergeAccountAggregatorClient extends BaseAccountAggregatorClie
   protected parseCreateConsentResponse(data: unknown): AccountAggregatorConsentResult {
     const res = data as HyperVergeConsentResponse;
 
-    if (res.status !== 'success' || !res.AAConsentRequestPlus?.url) {
+    if (res.status !== 'success' || !res.AAConsentRequestPlus?.response?.body?.url) {
       throw new Error(`HyperVerge consent creation failed (${res.statusCode}): ${JSON.stringify(res)}`);
     }
 
-    const { url, ...consentMetadata } = res.AAConsentRequestPlus;
+    const { url } = res.AAConsentRequestPlus.response.body;
 
     return {
       url,
-      metadata: consentMetadata,
+      metadata: {
+        AAUserLogin: res.AAUserLogin,
+        AAConsentRequestPlus: res.AAConsentRequestPlus,
+      },
     };
   }
 
@@ -142,19 +208,20 @@ export class HyperVergeAccountAggregatorClient extends BaseAccountAggregatorClie
     numberOfMonths: number,
     consentMetadata: Record<string, unknown>
   ): HttpRequest {
-    const aaConsent = (consentMetadata.AAConsentRequestPlus ?? {}) as Record<string, string>;
+    const aaConsentPlus = (consentMetadata.AAConsentRequestPlus ?? {}) as HyperVergeAAConsentRequestPlus;
+    const body = aaConsentPlus.response?.body ?? ({} as Partial<HyperVergeAAConsentRequestPlusBody>);
     request.method = HttpMethod.POST;
     request.headers = {
       ...request.headers,
       transactionId: applicationId,
     };
     request.data = {
-      consentHandle: aaConsent.ConsentHandle,
+      consentHandle: body.ConsentHandle,
       custId: phone,
-      encryptedFiuId: aaConsent.fi,
-      encryptedRequest: aaConsent.ecreq,
+      encryptedFiuId: body.encryptedFiuId,
+      encryptedRequest: body.encryptedRequest,
       numberOfMonths: String(numberOfMonths),
-      requestDate: aaConsent.reqdate,
+      requestDate: body.requestDate,
     };
     return request;
   }
@@ -162,6 +229,7 @@ export class HyperVergeAccountAggregatorClient extends BaseAccountAggregatorClie
   protected parseFIResponse(data: unknown): AccountAggregatorFIResult {
     const res = data as HyperVergeFIResponse;
 
+    console.log(`[${this.config.logPrefix}] FI Request response: ${JSON.stringify(res)}`);
     if (res.status !== 'success' || !res.result?.AAFIRequest?.response?.body?.sessionId) {
       throw new Error(`HyperVerge FI request failed (${res.statusCode}): ${JSON.stringify(res)}`);
     }
@@ -181,6 +249,86 @@ export class HyperVergeAccountAggregatorClient extends BaseAccountAggregatorClie
           body: fiRequestBody,
         },
       },
+    };
+  }
+
+  protected buildFIStatusRequest(
+    request: HttpRequest,
+    phone: string,
+    applicationId: string,
+    consentMetadata: Record<string, unknown>
+  ): HttpRequest {
+    // consentMetadata contains AAConsentRequestPlus (consent step) and fiRequest (FI request step)
+    const aaConsentPlus = (consentMetadata.AAConsentRequestPlus ?? {}) as HyperVergeAAConsentRequestPlus;
+    const aaUserLogin = (consentMetadata.AAUserLogin ?? {}) as HyperVergeAAUserLogin;
+    const fiRequest = (consentMetadata.fiRequest ?? {}) as Record<string, unknown>;
+    const aafiFIRequest = (fiRequest.AAFIRequest ?? {}) as { body?: { consentId?: string; sessionId?: string } };
+
+    request.method = HttpMethod.POST;
+    request.headers = {
+      ...request.headers,
+      transactionId: applicationId,
+    };
+    request.data = {
+      consentId: aafiFIRequest.body?.consentId ?? '',
+      sessionId: aafiFIRequest.body?.sessionId ?? '',
+      consentHandle: aaConsentPlus.response?.body?.ConsentHandle ?? '',
+      custId: phone,
+      Authorization: aaUserLogin.response?.body?.token ?? '',
+    };
+    return request;
+  }
+
+  protected parseFIStatusResponse(data: unknown): AccountAggregatorFIStatusResult {
+    const res = data as HyperVergeFIStatusResponse;
+
+    if (res.status !== 'success') {
+      throw new Error(`HyperVerge FI status check failed (${res.statusCode}): ${JSON.stringify(res)}`);
+    }
+
+    const body = res.result?.details?.body;
+
+    return {
+      fiRequestStatus: body?.fiRequestStatus ?? 'UNKNOWN',
+      accounts: body?.accounts ?? [],
+      raw: res.result as unknown as Record<string, unknown>,
+    };
+  }
+
+  protected buildFIDataRequest(
+    request: HttpRequest,
+    phone: string,
+    applicationId: string,
+    consentId: string,
+    sessionId: string
+  ): HttpRequest {
+    request.method = HttpMethod.POST;
+    request.headers = {
+      ...request.headers,
+      transactionId: applicationId,
+    };
+    request.data = {
+      consentId,
+      sessionId,
+      custId: phone,
+      transactionAmountThreshold: 0,
+      returnTransactionAmountAboveThreshold: false,
+    };
+    return request;
+  }
+
+  protected parseFIDataResponse(data: unknown): AccountAggregatorFIDataResult {
+    const res = data as HyperVergeFIDataResponse;
+
+    if (res.status !== 'success') {
+      throw new Error(`HyperVerge FI data fetch failed (${res.statusCode}): ${JSON.stringify(res)}`);
+    }
+
+    const accounts = res.result?.details?.body?.accounts ?? [];
+
+    return {
+      accounts,
+      raw: res.result as unknown as Record<string, unknown>,
     };
   }
 }

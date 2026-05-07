@@ -1,4 +1,9 @@
-import type { AccountAggregatorConsentResult, AccountAggregatorFIResult } from '../types/accountAggregator.types';
+import type {
+  AccountAggregatorConsentResult,
+  AccountAggregatorFIResult,
+  AccountAggregatorFIStatusResult,
+  AccountAggregatorFIDataResult,
+} from '../types/accountAggregator.types';
 
 export interface IAccountAggregatorClient {
   /**
@@ -24,4 +29,23 @@ export interface IAccountAggregatorClient {
     numberOfMonths: number,
     consentMetadata: Record<string, unknown>
   ): Promise<AccountAggregatorFIResult>;
+
+  /**
+   * Poll the status of a previously submitted FI data request.
+   * @param phone - The customer's 10-digit contact number (custId)
+   * @param applicationId - Used as the transactionId
+   * @param consentMetadata - Metadata stored during consent + FI request steps
+   * @throws Error on infrastructure failure
+   */
+  getFIStatus(phone: string, applicationId: string, consentMetadata: Record<string, unknown>): Promise<AccountAggregatorFIStatusResult>;
+
+  /**
+   * Fetch the actual financial data once the FI request status is READY.
+   * @param phone - The customer's 10-digit contact number (custId)
+   * @param applicationId - Used as the transactionId
+   * @param consentId - The consent ID stored on the application
+   * @param sessionId - The session ID stored on the application
+   * @throws Error on infrastructure failure
+   */
+  getFIData(phone: string, applicationId: string, consentId: string, sessionId: string): Promise<AccountAggregatorFIDataResult>;
 }
