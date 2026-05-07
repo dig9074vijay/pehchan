@@ -20,8 +20,10 @@ import {
   IncomeProofAAConsentResponse,
   FinancialDataRequestResponse,
   IncomeProofStatusResponse,
+  NomineeRequest,
+  SIGNATURE_UPLOAD_BODY,
+  ADD_NOMINEE_BODY,
 } from '../dto/common.dto';
-import { Nominee } from '../types';
 
 @Service()
 @UseBefore(AuthMiddleware)
@@ -183,7 +185,8 @@ export class OnboardingController {
   @HttpCode(200)
   @OpenAPI({
     summary: 'Update personal details',
-    description: 'Update user personal information including gender, marital status, occupation, etc.',
+    description:
+      'Update user personal information including gender, marital status, occupation, trading experience, segments, and optional family names.',
     tags: ['User Onboarding'],
   })
   @ResponseSchema(UserResponse, { description: 'Personal details updated successfully' })
@@ -308,6 +311,14 @@ export class OnboardingController {
    */
   @Post('/add-signature')
   @HttpCode(200)
+  @OpenAPI({
+    summary: 'Upload signature',
+    description: "Upload the user's handwritten signature image. Send as multipart/form-data with field `signature`.",
+    tags: ['User Onboarding'],
+    requestBody: SIGNATURE_UPLOAD_BODY,
+  })
+  @ResponseSchema(UserResponse, { description: 'Signature uploaded successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Signature image is missing or invalid' })
   public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any, @Res() response: any): Promise<any> {
     const files = request.files || [];
 
@@ -335,8 +346,17 @@ export class OnboardingController {
    */
   @Post('/add-nominee')
   @HttpCode(200)
-  public async addNominee(@CurrentUser() user: UserPayload, @Body() body: Nominee[]): Promise<any> {
-    return await this.onboardingService.addNominee(user.applicationId!, body);
+  @OpenAPI({
+    summary: 'Add nominees',
+    description:
+      'Add one or more nominees. Share percentages across all nominees must total 100. Guardian details required for minor nominees.',
+    tags: ['User Onboarding'],
+    requestBody: ADD_NOMINEE_BODY,
+  })
+  @ResponseSchema(UserResponse, { description: 'Nominees added successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid nominee data or share percentages do not total 100' })
+  public async addNominee(@CurrentUser() user: UserPayload, @Body() body: NomineeRequest[]): Promise<any> {
+    return await this.onboardingService.addNominee(user.applicationId!, body as any);
   }
 
   @Post('/skip-nominee')
