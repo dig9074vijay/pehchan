@@ -14,7 +14,7 @@ export class LoginCredentials {
 export class OTPVerificationRequest {
   @IsString()
   @IsNotEmpty()
-  mobile!: string;
+  phone!: string;
 
   @IsString()
   @IsNotEmpty()
@@ -343,20 +343,70 @@ export class FullDeclarationRequest extends DeclarationRequest {
 export class BankAccountRequest {
   @IsString()
   @IsNotEmpty()
-  accountNumber!: string;
+  beneficiaryAccount!: string;
 
   @IsString()
   @IsNotEmpty()
   @Length(11, 11, { message: 'IFSC must be exactly 11 characters' })
-  ifsc!: string;
+  beneficiaryIFSC!: string;
 
   @IsString()
   @IsNotEmpty()
-  accountHolderName!: string;
+  beneficiaryName!: string;
 
   @IsString()
   @IsNotEmpty()
-  accountType!: string;
+  beneficiaryAccountType!: string;
+}
+
+/**
+ * RPD (Rapid Penny Drop) DTOs
+ */
+export class RPDCreateData {
+  @IsString()
+  id!: string;
+
+  @IsString()
+  intentLink!: string;
+
+  @IsString()
+  @IsOptional()
+  qrCode?: string;
+}
+
+export class RPDCreateResponse {
+  @IsBoolean()
+  success!: boolean;
+
+  @IsString()
+  message!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RPDCreateData)
+  data?: RPDCreateData;
+}
+
+export class RPDStatusData {
+  @IsString()
+  status!: 'PENDING' | 'SUCCESS' | 'FAILURE';
+
+  @IsString()
+  @IsOptional()
+  recommended?: 'rpd' | 'penny_drop';
+}
+
+export class RPDStatusResponse {
+  @IsBoolean()
+  success!: boolean;
+
+  @IsString()
+  message!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RPDStatusData)
+  data?: RPDStatusData;
 }
 
 /**
@@ -508,4 +558,90 @@ export class DigilockerAadhaarDetailsRequest {
   @IsString()
   @IsOptional()
   aadhaarFile?: 'yes' | 'no';
+}
+// Income Proof DTOs
+// ---------------------------------------------------------------------------
+
+/** Data returned by POST /income-proof when useAccountAggregator=true */
+export class IncomeProofAAConsentData {
+  @IsString()
+  redirectionUrl!: string;
+
+  @IsString()
+  @IsOptional()
+  id?: string;
+}
+
+export class IncomeProofAAConsentResponse {
+  @IsBoolean()
+  success!: boolean;
+
+  @IsString()
+  message!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => IncomeProofAAConsentData)
+  data?: IncomeProofAAConsentData;
+}
+
+/** Data returned by POST /income-proof/financial-data */
+export class FinancialDataRequestData {
+  @IsString()
+  sessionId!: string;
+
+  @IsString()
+  consentStatus!: string;
+}
+
+export class FinancialDataRequestResponse {
+  @IsBoolean()
+  success!: boolean;
+
+  @IsString()
+  message!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => FinancialDataRequestData)
+  data?: FinancialDataRequestData;
+}
+
+/** Single account entry returned by GET /income-proof/status */
+export class FIAccountEntry {
+  @IsString()
+  linkRefNumber!: string;
+
+  @IsString()
+  status!: string;
+
+  @IsOptional()
+  data?: Record<string, unknown>;
+}
+
+/** Data returned by GET /income-proof/status */
+export class IncomeProofStatusData {
+  /** One of: PENDING, READY, FAILED */
+  @IsString()
+  fiRequestStatus!: string;
+
+  @ValidateNested({ each: true })
+  @Type(() => FIAccountEntry)
+  accounts!: FIAccountEntry[];
+
+  @IsBoolean()
+  isVerified!: boolean;
+}
+
+export class IncomeProofStatusResponse {
+  @IsBoolean()
+  success!: boolean;
+
+  @IsString()
+  message!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => IncomeProofStatusData)
+  data?: IncomeProofStatusData;
 }

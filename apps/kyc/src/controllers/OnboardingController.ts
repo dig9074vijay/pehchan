@@ -15,6 +15,11 @@ import {
   UserResponse,
   DataResponse,
   ErrorResponse,
+  RPDCreateResponse,
+  RPDStatusResponse,
+  IncomeProofAAConsentResponse,
+  FinancialDataRequestResponse,
+  IncomeProofStatusResponse,
 } from '../dto/common.dto';
 import type { AadhaarAddressDetails } from '../types/fetchAddress.types';
 
@@ -203,18 +208,20 @@ export class OnboardingController {
     @CurrentUser() user: UserPayload,
     @Body() body: BankAccountRequest
   ): Promise<UserResponse | ErrorResponse> {
-    return await this.onboardingService.verifyBankAccount(user.applicationId!, body as any);
+    return await this.onboardingService.verifyBankAccount(user.applicationId!, body);
   }
 
   @Post('/rpd-verification')
   @HttpCode(200)
   @OpenAPI({
     summary: 'Create RPD request',
-    description: 'Create Rapid Penny Drop verification request',
+    description:
+      'Create Rapid Penny Drop (Reverse Penny Drop) verification request. Returns a UPI link for the user to make a ₹1 payment to verify their bank account.',
     tags: ['User Onboarding', 'Bank Verification'],
   })
-  @ResponseSchema(UserResponse, { description: 'RPD request created' })
-  public async createRPDRequest(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
+  @ResponseSchema(RPDCreateResponse, { description: 'RPD request created with UPI payment link' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Failed to create RPD request' })
+  public async createRPDRequest(@CurrentUser() user: UserPayload): Promise<RPDCreateResponse | ErrorResponse> {
     return await this.onboardingService.createRPDRequest(user.applicationId!);
   }
 
@@ -222,11 +229,13 @@ export class OnboardingController {
   @HttpCode(200)
   @OpenAPI({
     summary: 'Get RPD status',
-    description: 'Get current status of Rapid Penny Drop verification',
+    description:
+      'Get current status of Rapid Penny Drop verification. Returns PENDING while waiting for payment, SUCCESS with bank details after successful verification, or FAILURE if verification failed.',
     tags: ['User Onboarding', 'Bank Verification'],
   })
-  @ResponseSchema(UserResponse, { description: 'RPD status retrieved' })
-  public async getRPDStatus(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
+  @ResponseSchema(RPDStatusResponse, { description: 'RPD status and bank details (if verified)' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'RPD request not found' })
+  public async getRPDStatus(@CurrentUser() user: UserPayload): Promise<RPDStatusResponse | ErrorResponse> {
     return await this.onboardingService.getRPDStatus(user.applicationId!);
   }
 
@@ -339,10 +348,38 @@ export class OnboardingController {
    */
   @Post('/income-proof')
   @HttpCode(200)
+  @OpenAPI({
+    summary: 'Setup income proof',
+    description:
+      'Handles three flows:\n' +
+      '1. **Skip** – set `skipIncomeProof: true` for non-FO segments.\n' +
+      '2. **Account Aggregator** – set `useAccountAggregator: true`; returns a `redirectionUrl` for the user to approve consent in the AA webview.\n' +
+      '3. **Document Upload** – attach the PDF buffer via multipart with `documentType` (e.g. ITR, SALARY_SLIP, BANK_STATEMENT).',
+    tags: ['User Onboarding', 'Income Proof'],
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            properties: {
+              skipIncomeProof: { type: 'boolean', description: 'Skip income proof (non-FO segments only)' },
+              useAccountAggregator: { type: 'boolean', description: 'Use Account Aggregator (AA) flow' },
+              documentType: { type: 'string', description: 'Document type for upload flow (e.g. ITR, SALARY_SLIP)' },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(IncomeProofAAConsentResponse, {
+    description: 'Income proof setup successful. For AA flow, `data.redirectionUrl` contains the consent URL.',
+  })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid request or unsupported flow' })
   public async setupIncomeProof(
     @CurrentUser() user: UserPayload,
     @Body() body: { documentType?: string; skipIncomeProof?: boolean; useAccountAggregator?: boolean }
-  ): Promise<UserResponse | ErrorResponse> {
+  ): Promise<IncomeProofAAConsentResponse | ErrorResponse> {
     return await this.onboardingService.setupIncomeProof(user.applicationId!, body);
   }
 
@@ -352,11 +389,56 @@ export class OnboardingController {
    */
   @Post('/income-proof/financial-data')
   @HttpCode(200)
+  @OpenAPI({
+    summary: 'Request AA financial data',
+    description:
+      'Triggers a Financial Information (FI) data fetch from the Account Aggregator after the user has approved consent in the AA webview. ' +
+      'Returns the `sessionId` and `consentStatus` needed to later poll `/income-proof/status`.',
+    tags: ['User Onboarding', 'Income Proof'],
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['numberOfMonths'],
+            properties: {
+              numberOfMonths: { type: 'number', description: 'Number of months of financial history to request (e.g. 6)' },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(FinancialDataRequestResponse, {
+    description: 'FI data request submitted. `data.sessionId` and `data.consentStatus` are returned.',
+  })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Consent metadata missing or AA request failed' })
   public async requestFinancialData(
     @CurrentUser() user: UserPayload,
     @Body() body: { numberOfMonths: number }
-  ): Promise<UserResponse | ErrorResponse> {
+  ): Promise<FinancialDataRequestResponse | ErrorResponse> {
     return await this.onboardingService.requestFinancialData(user.applicationId!, body.numberOfMonths);
+  }
+
+  @Get('/income-proof/status')
+  @HttpCode(200)
+  @OpenAPI({
+    summary: 'Get income proof / FI status',
+    description:
+      'Polls the HyperVerge AAFIStatus API for the current financial data request status. ' +
+      'When `fiRequestStatus` is `READY`, automatically fetches the full financial data via the AAFIData API and returns the accounts. ' +
+      'Possible `fiRequestStatus` values: `PENDING`, `READY`, `FAILED`.',
+    tags: ['User Onboarding', 'Income Proof'],
+  })
+  @ResponseSchema(IncomeProofStatusResponse, {
+    description:
+      'Status fetched. `data.fiRequestStatus` reflects the current state. ' +
+      'When READY, `data.accounts` contains the fetched financial account records.',
+  })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'No FI request found or AA status fetch failed' })
+  public async getIncomeProofStatus(@CurrentUser() user: UserPayload): Promise<IncomeProofStatusResponse | ErrorResponse> {
+    return await this.onboardingService.getIncomeProofStatus(user.applicationId!);
   }
 
   /**
@@ -538,12 +620,6 @@ On success the response includes the pre-signed S3 URL of the signed document re
   @HttpCode(200)
   public async resendEmailOTP(@CurrentUser() user: UserPayload): Promise<any> {
     return await this.onboardingService.resendEmailOTP(user.applicationId!);
-  }
-
-  @Get('/income-proof/:consentId')
-  @HttpCode(200)
-  public async getIncomeProofStatus(@CurrentUser() user: UserPayload, @Param('consentId') consentId: string): Promise<any> {
-    return await this.onboardingService.getIncomeProofStatus(user.applicationId!, consentId);
   }
 
   @Post('/modification/details')
