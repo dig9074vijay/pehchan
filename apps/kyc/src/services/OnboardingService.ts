@@ -1932,6 +1932,8 @@ export class OnboardingService {
 
   /**
    * Verify E-Sign Completion
+   * Checks both the main KYC e-sign and, when required, the KRA/CVL e-sign.
+   * Both must be completed before the application advances.
    */
   async verifyESignCompletion(
     applicationId: string
@@ -1942,10 +1944,24 @@ export class OnboardingService {
         return { success: false, message: 'E-Sign request not found' };
       }
 
-      // Check E-Sign status
-      const eSignStatus = await ESignClientFactory.getClient().getESignStatus(application.eSignatureId);
+      const eSignClient = ESignClientFactory.getClient();
+
+      // Check main KYC e-sign status
+      const eSignStatus = await eSignClient.getESignStatus(application.eSignatureId);
       if (eSignStatus.status !== 'completed') {
         return { success: false, message: 'E-Sign not completed yet' };
+      }
+
+      // Check KRA e-sign status when it is also required
+      if (application.kraEsignRequired) {
+        if (!application.kraSignatureId) {
+          return { success: false, message: 'KRA e-sign request not found' };
+        }
+        const kraESignStatus = await eSignClient.getESignStatus(application.kraSignatureId);
+        if (kraESignStatus.status !== 'completed') {
+          return { success: false, message: 'KRA e-sign not completed yet' };
+        }
+        console.log('[OnboardingService] KRA e-sign verified:', application.kraSignatureId);
       }
 
       // Update application
