@@ -473,3 +473,39 @@ export class ErrorResponse {
   @IsOptional()
   error?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Digilocker / Address Fetch DTOs
+// ---------------------------------------------------------------------------
+
+export class DigilockerStartRequest {
+  @IsString()
+  @IsNotEmpty()
+  referenceId!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  redirectURL!: string;
+
+  @IsString()
+  @IsOptional()
+  useCustomAuthFlow?: 'yes' | 'no';
+
+  @IsString()
+  @IsOptional()
+  usePinlessAuth?: 'yes' | 'no';
+
+  @IsString()
+  @IsOptional()
+  flow?: 'signin' | 'signup';
+}
+
+export class DigilockerAadhaarDetailsRequest {
+  @IsString()
+  @IsNotEmpty()
+  referenceId!: string;
+
+  @IsString()
+  @IsOptional()
+  aadhaarFile?: 'yes' | 'no';
+}

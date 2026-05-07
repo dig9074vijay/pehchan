@@ -16,6 +16,7 @@ import {
   DataResponse,
   ErrorResponse,
 } from '../dto/common.dto';
+import type { AadhaarAddressDetails } from '../types/fetchAddress.types';
 
 @Service()
 @UseBefore(AuthMiddleware)
@@ -593,5 +594,112 @@ On success the response includes the pre-signed S3 URL of the signed document re
     }
 
     return await this.onboardingService.setStep(user.applicationId!, body.currentStep, body.nextStep);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Digilocker Address Flow
+  // ---------------------------------------------------------------------------
+
+  @Post('/digilocker/start')
+  @HttpCode(200)
+  @OpenAPI({
+    summary: 'Initiate Digilocker flow',
+    description: `Starts the Digilocker OAuth authentication flow via HyperVerge.
+
+Returns a Digilocker authorization URL — redirect the user to this URL. After the user authenticates with Digilocker, call **GET /user/digilocker/aadhaar-details** to fetch their Aadhaar address.
+
+The session is valid for 30 minutes.`,
+    tags: ['User Onboarding', 'Address Verification'],
+    responses: {
+      '200': {
+        description: 'Digilocker flow initiated',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'Digilocker flow initiated successfully' },
+                data: {
+                  type: 'object',
+                  properties: {
+                    url: { type: 'string', example: 'https://api.digitallocker.gov.in/public/oauth2/1/authorize?...' },
+                    referenceId: { type: 'string', example: 'ref_<applicationId>' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(DataResponse, { description: 'Digilocker URL returned' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Application not found' })
+  public async initiateDigilockerFlow(
+    @CurrentUser() user: UserPayload
+  ): Promise<{ success: boolean; message: string; data?: { url: string; referenceId: string } } | ErrorResponse> {
+    return await this.onboardingService.initiateDigilockerFlow(user.applicationId!);
+  }
+
+  @Get('/digilocker/aadhaar-details')
+  @HttpCode(200)
+  @OpenAPI({
+    summary: 'Get Aadhaar address details from Digilocker',
+    description: `Fetches the user's Aadhaar address details from Digilocker after they have completed the OAuth authentication flow.
+
+Call this endpoint after the user has been redirected back from Digilocker (i.e. after calling **POST /user/digilocker/start** and the user has authenticated).
+
+The session (transactionId) is single-use and is invalidated after a successful fetch.`,
+    tags: ['User Onboarding', 'Address Verification'],
+    responses: {
+      '200': {
+        description: 'Aadhaar details fetched successfully',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'Aadhaar address details fetched successfully' },
+                data: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string', example: 'Digvijay Srivastava' },
+                    dob: { type: 'string', example: '13-09-2001' },
+                    address: { type: 'string', example: 'H-38 B, Ground Floor, D.D.A SFS Flats, Malviya Nagar, New Delhi 110017' },
+                    maskedAadhaarNumber: { type: 'string', example: 'xxxxxxxx2998' },
+                    photo: { type: 'string', example: '/9j/4AAQ...' },
+                    aadhaarFile: { type: 'string', nullable: true, example: '' },
+                    xmlAadhaarFile: { type: 'string', nullable: true, example: '' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      '400': {
+        description: 'Session expired or Digilocker not yet initiated',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: false },
+                message: { type: 'string', example: 'Digilocker session expired or not initiated. Please start the flow again.' },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(DataResponse, { description: 'Aadhaar details returned' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Session expired or not initiated' })
+  public async getAadhaarAddressDetails(
+    @CurrentUser() user: UserPayload
+  ): Promise<{ success: boolean; message: string; data?: AadhaarAddressDetails } | ErrorResponse> {
+    return await this.onboardingService.getAadhaarAddressDetails(user.applicationId!);
   }
 }

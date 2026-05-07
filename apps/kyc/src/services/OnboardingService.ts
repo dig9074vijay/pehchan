@@ -34,6 +34,8 @@ import { CKycClientFactory } from '../client/factories/CKycClientFactory';
 import { KraClientFactory } from '../client/factories/KraClientFactory';
 import { PanVerifyClientFactory } from '../client/factories/PanUtilityClientFactory';
 import { BankUtilityClientFactory } from '../client/factories/BankUtilityClientFactory';
+import { FetchAddressClientFactory } from '../client/factories/FetchAddressClientFactory';
+import type { AadhaarAddressDetails } from '../types/fetchAddress.types';
 import type { CKycDownloadData } from '../types/ckyc.types';
 import { CKycError } from '../classes/CKycError';
 import { KraError } from '../classes/KraError';
@@ -2320,6 +2322,88 @@ export class OnboardingService {
     } catch (error) {
       console.error('[OnboardingService] Set step error:', error);
       return { success: false, message: 'Failed to update step' };
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Digilocker Address Flow
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Step 1: Initiate the Digilocker OAuth flow.
+   * Returns the Digilocker authorization URL that the client must redirect the user to.
+   * The referenceId is derived from the applicationId so it can be correlated on callback.
+   */
+  async initiateDigilockerFlow(
+    applicationId: string
+  ): Promise<{ success: boolean; message: string; data?: { url: string; referenceId: string } }> {
+    try {
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return { success: false, message: 'Application not found' };
+      }
+
+      const referenceId = `ref_${applicationId}`;
+      const transactionId = `txn_${applicationId}_${Date.now()}`;
+      const redirectURL = process.env.DIGILOCKER_REDIRECT_URL || 'https://zoworld.co.in/';
+
+      const client = FetchAddressClientFactory.getClient();
+      const result = await client.initiateDigilockerFlow(transactionId, {
+        referenceId,
+        redirectURL,
+        useCustomAuthFlow: 'no',
+        usePinlessAuth: 'no',
+        flow: 'signin',
+      });
+
+      // Cache transactionId so it can be reused in the details fetch call
+      await this.redis.setWithExpiry(`digilocker:txn:${applicationId}`, transactionId, 30 * 60); // 30 minutes
+
+      return {
+        success: true,
+        message: 'Digilocker flow initiated successfully',
+        data: { url: result.url, referenceId },
+      };
+    } catch (error) {
+      console.error('[OnboardingService] initiateDigilockerFlow error:', error);
+      return { success: false, message: 'Failed to initiate Digilocker flow' };
+    }
+  }
+
+  /**
+   * Step 2: Fetch Aadhaar address details after the user has completed Digilocker authentication.
+   * Uses the cached transactionId from initiateDigilockerFlow.
+   */
+  async getAadhaarAddressDetails(applicationId: string): Promise<{ success: boolean; message: string; data?: AadhaarAddressDetails }> {
+    try {
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return { success: false, message: 'Application not found' };
+      }
+
+      const transactionId = await this.redis.get(`digilocker:txn:${applicationId}`);
+      if (!transactionId) {
+        return { success: false, message: 'Digilocker session expired or not initiated. Please start the flow again.' };
+      }
+
+      const referenceId = `ref_${applicationId}`;
+      const client = FetchAddressClientFactory.getClient();
+      const details = await client.getAadhaarDetails(transactionId, {
+        referenceId,
+        aadhaarFile: 'yes',
+      });
+
+      // Clean up the cached transactionId — single use
+      await this.redis.del(`digilocker:txn:${applicationId}`);
+
+      return {
+        success: true,
+        message: 'Aadhaar address details fetched successfully',
+        data: details,
+      };
+    } catch (error) {
+      console.error('[OnboardingService] getAadhaarAddressDetails error:', error);
+      return { success: false, message: 'Failed to fetch Aadhaar address details' };
     }
   }
 }
