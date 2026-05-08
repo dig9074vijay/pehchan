@@ -559,6 +559,68 @@ export class DigilockerAadhaarDetailsRequest {
   @IsOptional()
   aadhaarFile?: 'yes' | 'no';
 }
+
+/** Data returned by POST /digilocker/start */
+export class DigilockerStartData {
+  @IsString()
+  url!: string;
+
+  @IsString()
+  referenceId!: string;
+}
+
+export class DigilockerStartResponse {
+  @IsBoolean()
+  success!: boolean;
+
+  @IsString()
+  message!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DigilockerStartData)
+  data?: DigilockerStartData;
+}
+
+/** Data returned by GET /digilocker/aadhaar-details */
+export class DigilockerAadhaarDetailsData {
+  @IsString()
+  name!: string;
+
+  @IsString()
+  dob!: string;
+
+  @IsString()
+  address!: string;
+
+  @IsString()
+  maskedAadhaarNumber!: string;
+
+  @IsString()
+  photo!: string;
+
+  @IsString()
+  @IsOptional()
+  aadhaarFile?: string;
+
+  @IsString()
+  @IsOptional()
+  xmlAadhaarFile?: string;
+}
+
+export class DigilockerAadhaarDetailsResponse {
+  @IsBoolean()
+  success!: boolean;
+
+  @IsString()
+  message!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DigilockerAadhaarDetailsData)
+  data?: DigilockerAadhaarDetailsData;
+}
+
 // Income Proof DTOs
 // ---------------------------------------------------------------------------
 

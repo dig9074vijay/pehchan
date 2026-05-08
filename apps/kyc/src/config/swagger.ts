@@ -33,10 +33,6 @@ export function generateSwaggerSpec() {
           url: 'https://fintech-onboarding-api-in-stg.int.zoworld.app',
           description: 'Staging server',
         },
-        {
-          url: 'https://api.pehchan.com',
-          description: 'Production server',
-        },
       ],
       components: {
         securitySchemes: {
@@ -86,28 +82,36 @@ export function generateSwaggerSpec() {
           description: 'Login and OTP verification endpoints',
         },
         {
-          name: 'User Onboarding',
-          description: 'Complete KYC onboarding flow for users',
+          name: 'Email Verification',
+          description: 'Endpoints for email OTP verification',
         },
         {
           name: 'PAN Verification',
-          description: 'PAN card verification endpoints',
+          description: 'Endpoints for PAN card verification',
         },
         {
-          name: 'Aadhaar Verification',
-          description: 'Aadhaar card verification endpoints',
+          name: 'CKYC / Aadhaar verification',
+          description: 'Endpoints related to CKYC and Aadhaar verification',
         },
         {
           name: 'Bank Verification',
           description: 'Bank account verification via Penny Drop and RPD',
         },
         {
-          name: 'Workflows',
-          description: 'Liveness detection and document workflows',
+          name: 'Profile Details',
+          description: 'Endpoints for updating and managing user profile details',
+        },
+        {
+          name: 'Income Verification',
+          description: 'Endpoints for updating and managing user income details',
         },
         {
           name: 'E-Sign',
           description: 'Electronic signature and document signing',
+        },
+        {
+          name: 'Workflows',
+          description: 'Liveness detection and document workflows',
         },
         {
           name: 'Webhooks',
@@ -136,6 +140,10 @@ export function generateSwaggerSpec() {
         {
           name: 'ReKYC',
           description: 'Re-KYC and modification endpoints',
+        },
+        {
+          name: 'Remaining',
+          description: 'Endpoints not categorized yet',
         },
       ],
     }

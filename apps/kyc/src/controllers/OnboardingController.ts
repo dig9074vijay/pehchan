@@ -23,8 +23,9 @@ import {
   NomineeRequest,
   SIGNATURE_UPLOAD_BODY,
   ADD_NOMINEE_BODY,
+  DigilockerStartResponse,
+  DigilockerAadhaarDetailsResponse,
 } from '../dto/common.dto';
-import type { AadhaarAddressDetails } from '../types/fetchAddress.types';
 
 @Service()
 @UseBefore(AuthMiddleware)
@@ -39,7 +40,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Add email to application',
     description: 'Associate an email address with the user application and send verification OTP',
-    tags: ['User Onboarding'],
+    tags: ['Email Verification'],
   })
   @ResponseSchema(UserResponse, { description: 'Email added and OTP sent successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid email' })
@@ -52,7 +53,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Verify email OTP',
     description: 'Verify the OTP sent to the email address',
-    tags: ['User Onboarding'],
+    tags: ['Email Verification'],
   })
   @ResponseSchema(UserResponse, { description: 'Email verified successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid OTP or email' })
@@ -68,7 +69,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Verify PAN Number',
     description: 'Validates PAN card with official registry, extracts user details, and checks KRA/CKYC status',
-    tags: ['User Onboarding', 'PAN Verification'],
+    tags: ['PAN Verification'],
   })
   @ResponseSchema(UserResponse, {
     description: 'PAN verified successfully',
@@ -86,7 +87,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Upload PAN card image',
     description: 'Upload PAN card image for verification',
-    tags: ['User Onboarding', 'PAN Verification'],
+    tags: ['Remaining'],
     requestBody: {
       content: {
         'multipart/form-data': {
@@ -127,7 +128,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Confirm PAN details',
     description: 'Confirm PAN verification details and proceed to next step',
-    tags: ['User Onboarding', 'PAN Verification'],
+    tags: ['Remaining'],
   })
   @ResponseSchema(UserResponse, { description: 'PAN details confirmed' })
   public async confirmPanDetails(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
@@ -188,7 +189,7 @@ export class OnboardingController {
     summary: 'Update personal details',
     description:
       'Update user personal information including gender, marital status, occupation, trading experience, segments, and optional family names.',
-    tags: ['User Onboarding'],
+    tags: ['Profile Details'],
   })
   @ResponseSchema(UserResponse, { description: 'Personal details updated successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid details' })
@@ -204,7 +205,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Add bank account',
     description: 'Verify and add bank account for trading settlements',
-    tags: ['User Onboarding', 'Bank Verification'],
+    tags: ['Bank Verification'],
   })
   @ResponseSchema(UserResponse, { description: 'Bank account verified successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Bank verification failed' })
@@ -221,7 +222,7 @@ export class OnboardingController {
     summary: 'Create RPD request',
     description:
       'Create Rapid Penny Drop (Reverse Penny Drop) verification request. Returns a UPI link for the user to make a ₹1 payment to verify their bank account.',
-    tags: ['User Onboarding', 'Bank Verification'],
+    tags: ['Bank Verification'],
   })
   @ResponseSchema(RPDCreateResponse, { description: 'RPD request created with UPI payment link' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Failed to create RPD request' })
@@ -235,7 +236,7 @@ export class OnboardingController {
     summary: 'Get RPD status',
     description:
       'Get current status of Rapid Penny Drop verification. Returns PENDING while waiting for payment, SUCCESS with bank details after successful verification, or FAILURE if verification failed.',
-    tags: ['User Onboarding', 'Bank Verification'],
+    tags: ['Bank Verification'],
   })
   @ResponseSchema(RPDStatusResponse, { description: 'RPD status and bank details (if verified)' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'RPD request not found' })
@@ -315,7 +316,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Upload signature',
     description: "Upload the user's handwritten signature image. Send as multipart/form-data with field `signature`.",
-    tags: ['User Onboarding'],
+    tags: ['Profile Details'],
     requestBody: SIGNATURE_UPLOAD_BODY,
   })
   @ResponseSchema(UserResponse, { description: 'Signature uploaded successfully' })
@@ -351,7 +352,7 @@ export class OnboardingController {
     summary: 'Add nominees',
     description:
       'Add one or more nominees. Share percentages across all nominees must total 100. Guardian details required for minor nominees.',
-    tags: ['User Onboarding'],
+    tags: ['Profile Details'],
     requestBody: ADD_NOMINEE_BODY,
   })
   @ResponseSchema(UserResponse, { description: 'Nominees added successfully' })
@@ -378,7 +379,7 @@ export class OnboardingController {
       '1. **Skip** – set `skipIncomeProof: true` for non-FO segments.\n' +
       '2. **Account Aggregator** – set `useAccountAggregator: true`; returns a `redirectionUrl` for the user to approve consent in the AA webview.\n' +
       '3. **Document Upload** – attach the PDF buffer via multipart with `documentType` (e.g. ITR, SALARY_SLIP, BANK_STATEMENT).',
-    tags: ['User Onboarding', 'Income Proof'],
+    tags: ['Income Verification'],
     requestBody: {
       required: true,
       content: {
@@ -417,7 +418,7 @@ export class OnboardingController {
     description:
       'Triggers a Financial Information (FI) data fetch from the Account Aggregator after the user has approved consent in the AA webview. ' +
       'Returns the `sessionId` and `consentStatus` needed to later poll `/income-proof/status`.',
-    tags: ['User Onboarding', 'Income Proof'],
+    tags: ['Income Verification'],
     requestBody: {
       required: true,
       content: {
@@ -452,7 +453,7 @@ export class OnboardingController {
       'Polls the HyperVerge AAFIStatus API for the current financial data request status. ' +
       'When `fiRequestStatus` is `READY`, automatically fetches the full financial data via the AAFIData API and returns the accounts. ' +
       'Possible `fiRequestStatus` values: `PENDING`, `READY`, `FAILED`.',
-    tags: ['User Onboarding', 'Income Proof'],
+    tags: ['Income Verification'],
   })
   @ResponseSchema(IncomeProofStatusResponse, {
     description:
@@ -708,36 +709,11 @@ On success the response includes the pre-signed S3 URL of the signed document re
 Returns a Digilocker authorization URL — redirect the user to this URL. After the user authenticates with Digilocker, call **GET /user/digilocker/aadhaar-details** to fetch their Aadhaar address.
 
 The session is valid for 30 minutes.`,
-    tags: ['User Onboarding', 'Address Verification'],
-    responses: {
-      '200': {
-        description: 'Digilocker flow initiated',
-        content: {
-          'application/json': {
-            schema: {
-              type: 'object',
-              properties: {
-                success: { type: 'boolean', example: true },
-                message: { type: 'string', example: 'Digilocker flow initiated successfully' },
-                data: {
-                  type: 'object',
-                  properties: {
-                    url: { type: 'string', example: 'https://api.digitallocker.gov.in/public/oauth2/1/authorize?...' },
-                    referenceId: { type: 'string', example: 'ref_<applicationId>' },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
+    tags: ['CKYC / Aadhaar verification'],
   })
-  @ResponseSchema(DataResponse, { description: 'Digilocker URL returned' })
+  @ResponseSchema(DigilockerStartResponse, { description: 'Digilocker flow initiated' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Application not found' })
-  public async initiateDigilockerFlow(
-    @CurrentUser() user: UserPayload
-  ): Promise<{ success: boolean; message: string; data?: { url: string; referenceId: string } } | ErrorResponse> {
+  public async initiateDigilockerFlow(@CurrentUser() user: UserPayload): Promise<DigilockerStartResponse | ErrorResponse> {
     return await this.onboardingService.initiateDigilockerFlow(user.applicationId!);
   }
 
@@ -750,55 +726,11 @@ The session is valid for 30 minutes.`,
 Call this endpoint after the user has been redirected back from Digilocker (i.e. after calling **POST /user/digilocker/start** and the user has authenticated).
 
 The session (transactionId) is single-use and is invalidated after a successful fetch.`,
-    tags: ['User Onboarding', 'Address Verification'],
-    responses: {
-      '200': {
-        description: 'Aadhaar details fetched successfully',
-        content: {
-          'application/json': {
-            schema: {
-              type: 'object',
-              properties: {
-                success: { type: 'boolean', example: true },
-                message: { type: 'string', example: 'Aadhaar address details fetched successfully' },
-                data: {
-                  type: 'object',
-                  properties: {
-                    name: { type: 'string', example: 'Digvijay Srivastava' },
-                    dob: { type: 'string', example: '13-09-2001' },
-                    address: { type: 'string', example: 'H-38 B, Ground Floor, D.D.A SFS Flats, Malviya Nagar, New Delhi 110017' },
-                    maskedAadhaarNumber: { type: 'string', example: 'xxxxxxxx2998' },
-                    photo: { type: 'string', example: '/9j/4AAQ...' },
-                    aadhaarFile: { type: 'string', nullable: true, example: '' },
-                    xmlAadhaarFile: { type: 'string', nullable: true, example: '' },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-      '400': {
-        description: 'Session expired or Digilocker not yet initiated',
-        content: {
-          'application/json': {
-            schema: {
-              type: 'object',
-              properties: {
-                success: { type: 'boolean', example: false },
-                message: { type: 'string', example: 'Digilocker session expired or not initiated. Please start the flow again.' },
-              },
-            },
-          },
-        },
-      },
-    },
+    tags: ['CKYC / Aadhaar verification'],
   })
-  @ResponseSchema(DataResponse, { description: 'Aadhaar details returned' })
+  @ResponseSchema(DigilockerAadhaarDetailsResponse, { description: 'Aadhaar details fetched successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Session expired or not initiated' })
-  public async getAadhaarAddressDetails(
-    @CurrentUser() user: UserPayload
-  ): Promise<{ success: boolean; message: string; data?: AadhaarAddressDetails } | ErrorResponse> {
+  public async getAadhaarAddressDetails(@CurrentUser() user: UserPayload): Promise<DigilockerAadhaarDetailsResponse | ErrorResponse> {
     return await this.onboardingService.getAadhaarAddressDetails(user.applicationId!);
   }
 }
