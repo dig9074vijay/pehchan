@@ -645,3 +645,184 @@ export class IncomeProofStatusResponse {
   @Type(() => IncomeProofStatusData)
   data?: IncomeProofStatusData;
 }
+
+// ---------------------------------------------------------------------------
+// Swagger request body constants (for multipart/file upload endpoints)
+// ---------------------------------------------------------------------------
+
+export const SIGNATURE_UPLOAD_BODY = {
+  required: true,
+  content: {
+    'multipart/form-data': {
+      schema: {
+        type: 'object',
+        required: ['signature'],
+        properties: {
+          signature: {
+            type: 'string',
+            format: 'binary',
+            description: 'Signature image file (JPG only)',
+          },
+        },
+      },
+    },
+  },
+} as any;
+
+export const ADD_NOMINEE_BODY = {
+  required: true,
+  content: {
+    'application/json': {
+      schema: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: [
+            'title',
+            'firstName',
+            'lastName',
+            'phone',
+            'email',
+            'dateOfBirth',
+            'relation',
+            'line1',
+            'pincode',
+            'city',
+            'state',
+            'country',
+            'sharePercentage',
+            'documentType',
+            'documentNumber',
+          ],
+          properties: {
+            title: { type: 'string', example: 'MR', description: 'MR / MRS / MS / DR' },
+            firstName: { type: 'string', example: 'Arjun' },
+            lastName: { type: 'string', example: 'Sharma' },
+            phone: { type: 'string', example: '9876543210' },
+            email: { type: 'string', example: 'arjun@example.com' },
+            dateOfBirth: { type: 'string', example: '1990-05-15', description: 'YYYY-MM-DD' },
+            relation: { type: 'string', example: 'SPOUSE' },
+            line1: { type: 'string', example: '12, MG Road' },
+            line2: { type: 'string', example: 'Apartment 3B' },
+            pincode: { type: 'string', example: '560001' },
+            city: { type: 'string', example: 'Bengaluru' },
+            state: { type: 'string', example: 'Karnataka' },
+            country: { type: 'string', example: 'India' },
+            sharePercentage: { type: 'number', example: 100, description: 'All nominees must total 100' },
+            documentType: { type: 'string', example: 'AADHAAR' },
+            documentNumber: { type: 'string', example: 'XXXX-XXXX-1234' },
+            guardianName: { type: 'string', description: 'Required for minor nominees' },
+            guardianPhone: { type: 'string' },
+            guardianEmail: { type: 'string' },
+            guardianAddress: { type: 'string' },
+            guardianCity: { type: 'string' },
+            guardianState: { type: 'string' },
+            guardianPincode: { type: 'string' },
+            guardianRelation: { type: 'string' },
+          },
+        },
+      },
+    },
+  },
+} as any;
+
+// ---------------------------------------------------------------------------
+// Nominee DTOs
+// ---------------------------------------------------------------------------
+
+export class NomineeRequest {
+  @IsString()
+  @IsNotEmpty()
+  title!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  firstName!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  lastName!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  phone!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  email!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  dateOfBirth!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  relation!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  line1!: string;
+
+  @IsOptional()
+  @IsString()
+  line2?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  pincode!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  city!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  state!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  country!: string;
+
+  @IsNumber()
+  sharePercentage!: number;
+
+  @IsString()
+  @IsNotEmpty()
+  documentType!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  documentNumber!: string;
+
+  @IsOptional()
+  @IsString()
+  guardianName?: string;
+
+  @IsOptional()
+  @IsString()
+  guardianPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  guardianEmail?: string;
+
+  @IsOptional()
+  @IsString()
+  guardianAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  guardianCity?: string;
+
+  @IsOptional()
+  @IsString()
+  guardianState?: string;
+
+  @IsOptional()
+  @IsString()
+  guardianPincode?: string;
+
+  @IsOptional()
+  @IsString()
+  guardianRelation?: string;
+}

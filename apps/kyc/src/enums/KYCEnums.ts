@@ -31,7 +31,7 @@ export enum OnboardingStep {
 export enum Gender {
   MALE = 'Male',
   FEMALE = 'Female',
-  NON_BINARY = 'Non-binary',
+  NON_BINARY = 'Non binary',
 }
 
 export enum MaritalStatus {
@@ -41,38 +41,45 @@ export enum MaritalStatus {
 }
 
 export enum Occupation {
-  SALARIED = 'Salaried',
-  SELF_EMPLOYED = 'Self-Employed',
+  PRIVATE_SECTOR = 'Private Sector',
+  PUBLIC_SECTOR = 'Public Sector',
+  GOVERNMENT_SERVICE = 'Government Service',
   BUSINESS = 'Business',
   PROFESSIONAL = 'Professional',
-  STUDENT = 'Student',
+  AGRICULTURIST = 'Agriculturist',
   RETIRED = 'Retired',
-  HOMEMAKER = 'Homemaker',
+  HOUSEWIFE = 'Housewife',
+  STUDENT = 'Student',
+  SELF_EMPLOYED = 'Self Employed',
   OTHERS = 'Others',
 }
 
 export enum Income {
-  BELOW_1L = 'Below 1 Lakh',
-  BETWEEN_1L_5L = '1-5 Lakhs',
-  BETWEEN_5L_10L = '5-10 Lakhs',
-  BETWEEN_10L_25L = '10-25 Lakhs',
-  ABOVE_25L = 'Above 25 Lakhs',
+  BELOW_1_LAC = 'Below Rs 1 Lac',
+  BETWEEN_1_5_LAC = '1-5 Lac',
+  BETWEEN_5_10_LAC = '5-10 Lac',
+  BETWEEN_10_25_LAC = '10-25 Lac',
+  BETWEEN_25_LAC_1_CR = '25 Lac-1 Cr',
+  MORE_THAN_1_CR = '>1 Cr',
 }
 
 export enum TradingExperience {
-  NO_EXPERIENCE = 'No Experience',
-  LESS_THAN_1_YEAR = 'Less than 1 year',
-  BETWEEN_1_3_YEARS = '1-3 years',
-  MORE_THAN_3_YEARS = 'More than 3 years',
+  NO_EXPERIENCE = 'No experience',
+  BELOW_1_YEAR = 'Below 1 year',
+  BETWEEN_1_2_YEARS = 'Between 1 to 2 years',
+  BETWEEN_2_5_YEARS = 'Between 2 to 5 years',
+  MORE_THAN_5_YEARS = 'More than 5 years',
 }
 
 export enum Segment {
   NSE_CM = 'NSE_CM',
   NSE_FO = 'NSE_FO',
   NSE_CD = 'NSE_CD',
+  NSE_CO = 'NSE_CO',
   BSE_CM = 'BSE_CM',
   BSE_FO = 'BSE_FO',
   BSE_CD = 'BSE_CD',
+  BSE_CO = 'BSE_CO',
   MCX_COM = 'MCX_COM',
 }
 
@@ -114,6 +121,14 @@ export enum NomineeRelation {
   GRANDMOTHER = 'Grand-Mother',
   NOT_PROVIDED = 'Not Provided',
   OTHERS = 'Others',
+}
+
+export enum NomineeTitle {
+  MR = 'Mr',
+  MRS = 'Mrs',
+  MISS = 'Miss',
+  MS = 'Ms',
+  MESSRS = 'M/S',
 }
 
 export enum IncomeProofDocumentType {

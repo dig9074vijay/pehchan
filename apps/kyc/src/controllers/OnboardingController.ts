@@ -1,5 +1,5 @@
 import { OnboardingService } from '../services/OnboardingService';
-import { Get, JsonController, Post, Body, HttpCode, Param, Req, UseBefore } from 'routing-controllers';
+import { Get, JsonController, Post, Body, HttpCode, Param, Req, Res, UseBefore } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 import { Inject, Service } from 'typedi';
 import { AuthMiddleware } from '../middlewares/AuthMiddleware';
@@ -20,6 +20,9 @@ import {
   IncomeProofAAConsentResponse,
   FinancialDataRequestResponse,
   IncomeProofStatusResponse,
+  NomineeRequest,
+  SIGNATURE_UPLOAD_BODY,
+  ADD_NOMINEE_BODY,
 } from '../dto/common.dto';
 import type { AadhaarAddressDetails } from '../types/fetchAddress.types';
 
@@ -183,7 +186,8 @@ export class OnboardingController {
   @HttpCode(200)
   @OpenAPI({
     summary: 'Update personal details',
-    description: 'Update user personal information including gender, marital status, occupation, etc.',
+    description:
+      'Update user personal information including gender, marital status, occupation, trading experience, segments, and optional family names.',
     tags: ['User Onboarding'],
   })
   @ResponseSchema(UserResponse, { description: 'Personal details updated successfully' })
@@ -308,20 +312,34 @@ export class OnboardingController {
    */
   @Post('/add-signature')
   @HttpCode(200)
-  public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any): Promise<UserResponse | ErrorResponse> {
+  @OpenAPI({
+    summary: 'Upload signature',
+    description: "Upload the user's handwritten signature image. Send as multipart/form-data with field `signature`.",
+    tags: ['User Onboarding'],
+    requestBody: SIGNATURE_UPLOAD_BODY,
+  })
+  @ResponseSchema(UserResponse, { description: 'Signature uploaded successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Signature image is missing or invalid' })
+  public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any, @Res() response: any): Promise<any> {
     const files = request.files || [];
 
     if (!files || files.length === 0) {
-      return { success: false, message: 'Signature image is required' };
+      return response.status(400).json({ success: false, message: 'Signature image is required' });
     }
 
     const signatureFile = files.find((f: any) => f.fieldname === 'signature') || files[0];
 
     if (!signatureFile) {
-      return { success: false, message: 'Signature image not found' };
+      return response.status(400).json({ success: false, message: 'Signature image not found' });
     }
 
-    return await this.onboardingService.uploadSignature(user.applicationId!, signatureFile.buffer);
+    const result = await this.onboardingService.uploadSignature(user.applicationId!, signatureFile.buffer);
+
+    if (!result.success && result.validationError) {
+      return response.status(400).json({ success: false, message: result.message });
+    }
+
+    return response.status(200).json(result);
   }
 
   /**
@@ -329,11 +347,16 @@ export class OnboardingController {
    */
   @Post('/add-nominee')
   @HttpCode(200)
-  public async addNominee(
-    @CurrentUser() user: UserPayload,
-    @Body()
-    body: { name: string; relation: string; dateOfBirth: string; percentage: number; guardianName?: string; guardianRelation?: string }
-  ): Promise<UserResponse | ErrorResponse> {
+  @OpenAPI({
+    summary: 'Add nominees',
+    description:
+      'Add one or more nominees. Share percentages across all nominees must total 100. Guardian details required for minor nominees.',
+    tags: ['User Onboarding'],
+    requestBody: ADD_NOMINEE_BODY,
+  })
+  @ResponseSchema(UserResponse, { description: 'Nominees added successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid nominee data or share percentages do not total 100' })
+  public async addNominee(@CurrentUser() user: UserPayload, @Body() body: NomineeRequest[]): Promise<any> {
     return await this.onboardingService.addNominee(user.applicationId!, body as any);
   }
 

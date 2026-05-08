@@ -2,7 +2,17 @@
  * KYC Core Types & Entities
  */
 
-import { Gender, MaritalStatus, Occupation, Income, TradingExperience, Segment, AccountType, NomineeRelation } from '../enums/KYCEnums';
+import {
+  Gender,
+  MaritalStatus,
+  Occupation,
+  Income,
+  TradingExperience,
+  Segment,
+  AccountType,
+  NomineeRelation,
+  NomineeTitle,
+} from '../enums/KYCEnums';
 
 export interface Address {
   address: string;
@@ -71,11 +81,29 @@ export interface FullDeclarationRequest extends DeclarationRequest {
 }
 
 export interface Nominee {
-  name: string;
-  relation: NomineeRelation;
+  title: NomineeTitle;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
   dateOfBirth: string;
-  percentage: number;
+  relation: NomineeRelation;
+  line1: string;
+  line2?: string;
+  pincode: string;
+  city: string;
+  state: string;
+  country: string;
+  sharePercentage: number;
+  documentType: string;
+  documentNumber: string;
   guardianName?: string;
+  guardianPhone?: string;
+  guardianEmail?: string;
+  guardianAddress?: string;
+  guardianCity?: string;
+  guardianState?: string;
+  guardianPincode?: string;
   guardianRelation?: string;
 }
 
