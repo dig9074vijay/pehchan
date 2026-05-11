@@ -17,6 +17,7 @@ import {
   isEmailDomainAllowed,
   maskPanNumber,
 } from '../utils/kycHelpers';
+import { getLabels } from '../utils/getLabels';
 import { OnboardingStep, Workflow, PANVerificationMode, AccountVerificationMode, Segment } from '../enums/KYCEnums';
 import { PersonalDetails, Declaration, Nominee, IncomeProofRequest, ESignRequest } from '../types';
 import { DigioClient } from '../client/DigioClient';
@@ -878,7 +879,10 @@ export class OnboardingService {
   /**
    * Update Personal Details
    */
-  async updatePersonalDetails(applicationId: string, details: PersonalDetails): Promise<{ success: boolean; message: string }> {
+  async updatePersonalDetails(
+    applicationId: string,
+    details: PersonalDetails
+  ): Promise<{ success: boolean; message: string; user?: any; data?: { labels: Record<string, string> } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -895,7 +899,7 @@ export class OnboardingService {
       }
 
       // Update application
-      await this.applicationService.updateApplication(applicationId, {
+      const updatedApplication = await this.applicationService.updateApplication(applicationId, {
         gender: details.gender,
         maritalStatus: details.maritalStatus,
         occupation: details.occupation,
@@ -909,7 +913,65 @@ export class OnboardingService {
         nextStep: OnboardingStep.BANK_DETAILS,
       });
 
-      return { success: true, message: 'Personal details updated successfully' };
+      if (!updatedApplication) {
+        return { success: false, message: 'Failed to update personal details' };
+      }
+
+      return {
+        success: true,
+        message: 'Details updated successfully',
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          pan: updatedApplication.pan,
+          category: updatedApplication.category,
+          panVerificationMode: updatedApplication.panVerificationMode,
+          name: updatedApplication.name,
+          dateOfBirth: updatedApplication.dateOfBirth,
+          fatherName: updatedApplication.fatherName,
+          spouseName: updatedApplication.spouseName,
+          motherName: updatedApplication.motherName,
+          gender: updatedApplication.gender,
+          maritalStatus: updatedApplication.maritalStatus,
+          occupation: updatedApplication.occupation,
+          incomeSegment: updatedApplication.incomeSegment,
+          tradingExperience: updatedApplication.tradingExperience,
+          segments: updatedApplication.segments,
+          nonResidentialIndian: updatedApplication.nonResidentialIndian,
+          politicallyExposed: updatedApplication.politicallyExposed,
+          nationality: updatedApplication.nationality,
+          signatureUploaded: updatedApplication.signatureUploaded,
+          aadhaarNumber: updatedApplication.aadhaarNumber,
+          locationCapturedAt: updatedApplication.locationCapturedAt,
+          ipAddress: updatedApplication.ipAddress,
+          settlementTimeFrame: updatedApplication.settlementTimeFrame,
+          incomeProofDocumentType: updatedApplication.incomeProofDocumentType,
+          referredBy: updatedApplication.referredBy,
+          eSignAttempt: updatedApplication.eSignAttempt,
+          bankVerificationAttempt: updatedApplication.bankVerificationAttempts,
+          eSignatureID: updatedApplication.eSignatureId,
+          eSignatureCompleted: updatedApplication.eSignatureCompleted,
+          kraSignatureID: updatedApplication.kraSignatureId,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          rejectedSteps: updatedApplication.rejectedSteps,
+          assignedTo: updatedApplication.assignedTo,
+          verifiedAt: updatedApplication.verifiedAt,
+          isPanVerified: updatedApplication.isPanVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+          isEmailVerified: updatedApplication.isEmailVerified,
+          isBankAccountVerified: updatedApplication.isBankAccountVerified,
+          isIncomeProofVerified: updatedApplication.isIncomeProofVerified,
+          accounts: updatedApplication.accounts,
+          location: updatedApplication.location,
+          createdAt: updatedApplication.createdAt,
+          updatedAt: updatedApplication.updatedAt,
+        },
+        data: {
+          labels: getLabels('personalDetails', 'en'),
+        },
+      };
     } catch (error) {
       console.error('[OnboardingService] Update personal details error:', error);
       return { success: false, message: 'Failed to update personal details' };
