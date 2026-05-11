@@ -21,6 +21,7 @@ import {
   validateDocumentNumber,
 } from '../utils/kycHelpers';
 import { getLabels } from '../utils/getLabels';
+import { PersonalDetailsLabels } from '../constants/UIStrings';
 import {
   OnboardingStep,
   Workflow,
@@ -900,7 +901,7 @@ export class OnboardingService {
   async updatePersonalDetails(
     applicationId: string,
     details: PersonalDetails
-  ): Promise<{ success: boolean; message: string; user?: any; data?: { labels: Record<string, string> } }> {
+  ): Promise<{ success: boolean; message: string; user?: any; data?: { labels: PersonalDetailsLabels } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {

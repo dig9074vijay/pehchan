@@ -14,14 +14,85 @@
 
 export type SupportedLocale = 'en'; // extend as: 'en' | 'hi' | 'mr' …
 
-export type UIStringSection = keyof (typeof UI_STRINGS)[SupportedLocale];
+// ── Concrete label interfaces — one per screen/section ────────────────────────
+// These act as the contract: getLabels() return type matches this exactly,
+// and UI_STRINGS values are checked against it at compile time.
 
-export const UI_STRINGS: Record<
-  SupportedLocale,
-  {
-    personalDetails: Record<string, string>;
-  }
-> = {
+export interface PersonalDetailsLabels {
+  // Page header
+  stepLabel: string;
+  pageTitle: string;
+  pageSubtitle: string;
+  // Gender
+  genderLabel: string;
+  genderOptionMale: string;
+  genderOptionFemale: string;
+  genderOptionNonBinary: string;
+  genderError: string;
+  // Father name
+  fatherNameLabel: string;
+  fatherNamePlaceholder: string;
+  fatherNameError: string;
+  // Occupation
+  occupationLabel: string;
+  occupationOptionBusiness: string;
+  occupationOptionPrivateSector: string;
+  occupationOptionPublicSector: string;
+  occupationOptionGovernmentService: string;
+  occupationOptionProfessional: string;
+  occupationOptionOthers: string;
+  occupationError: string;
+  // Trading experience
+  tradingExperienceLabel: string;
+  tradingExperiencePlaceholder: string;
+  tradingExperienceOptionBelow1Year: string;
+  tradingExperienceOption1To3Years: string;
+  tradingExperienceOption3To5Years: string;
+  tradingExperienceOptionAbove5Years: string;
+  tradingExperienceError: string;
+  // Annual income
+  incomeSegmentLabel: string;
+  incomeSegmentPlaceholder: string;
+  incomeSegmentOptionBelow1Lac: string;
+  incomeSegmentOption1To5Lac: string;
+  incomeSegmentOption5To10Lac: string;
+  incomeSegmentOption1To25Lac: string;
+  incomeSegmentOption25LacTo1Cr: string;
+  incomeSegmentOptionAbove1Cr: string;
+  incomeSegmentError: string;
+  // Segments
+  segmentsLabel: string;
+  segmentsOptionEquityNSE: string;
+  segmentsOptionEquityBSE: string;
+  segmentsOptionFAndONSE: string;
+  segmentsOptionFAndOBSE: string;
+  segmentsError: string;
+  // CTA
+  ctaConfirmAndProceed: string;
+  // Terms
+  termsPrefix: string;
+  termsLinkText: string;
+  termsSuffix: string;
+  termsLinkKey: string;
+  // F&O warning modal
+  fandoWarningModalTitle: string;
+  fandoWarningModalBodyPrefix: string;
+  fandoWarningModalBodyHighlight: string;
+  fandoWarningModalCtaReselect: string;
+  fandoWarningModalCtaRemove: string;
+}
+
+// Add new section interfaces here as screens are added, e.g.:
+// export interface BankDetailsLabels { ... }
+
+export type UIStringSection = keyof SectionLabels;
+
+// Maps section name → its label interface. getLabels<S> uses this for return type inference.
+export type SectionLabels = {
+  personalDetails: PersonalDetailsLabels;
+};
+
+export const UI_STRINGS: Record<SupportedLocale, SectionLabels> = {
   en: {
     personalDetails: {
       // ── Page header ────────────────────────────────────────────────────────
@@ -105,6 +176,7 @@ export const UI_STRINGS: Record<
       termsPrefix: 'By continuing you confirm that the details and agree to the ',
       termsLinkText: 'Standard Fees',
       termsSuffix: ' and charges levied against your account.',
+      termsLinkKey: 'standard_fees',
 
       // ── F&O income warning modal ────────────────────────────────────────────
       fandoWarningModalTitle: 'Important Information Regarding Your Account',
