@@ -170,3 +170,26 @@ export const MAX_BANK_VERIFICATION_ATTEMPTS = 5;
 export const MAX_ESIGN_ATTEMPTS = 3;
 export const MIN_FACE_MATCH_SCORE = 0.75;
 export const MIN_NAME_MATCH_SCORE = 0.5;
+export const MAX_NOMINEES = 10;
+
+const VALID_DOCUMENT_TYPES = ['PAN', 'Driving License', 'Passport', 'Aadhaar'] as const;
+const NOMINEE_PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
+const AADHAAR_LAST4_REGEX = /^\d{4}$/;
+
+export function validateDocumentType(documentType: string): boolean {
+  return (VALID_DOCUMENT_TYPES as readonly string[]).includes(documentType);
+}
+
+export function validateDocumentNumber(documentType: string, documentNumber: string): { valid: boolean; error?: string } {
+  switch (documentType) {
+    case 'PAN':
+      return NOMINEE_PAN_REGEX.test(documentNumber) ? { valid: true } : { valid: false, error: 'Invalid PAN card format' };
+    case 'Aadhaar':
+      return AADHAAR_LAST4_REGEX.test(documentNumber) ? { valid: true } : { valid: false, error: 'Aadhaar: provide last 4 digits only' };
+    case 'Driving License':
+    case 'Passport':
+      return { valid: true };
+    default:
+      return { valid: false, error: 'Invalid identity document type' };
+  }
+}

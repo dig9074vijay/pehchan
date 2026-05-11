@@ -1,5 +1,5 @@
 import { OnboardingService } from '../services/OnboardingService';
-import { Get, JsonController, Post, Body, HttpCode, Param, Req, UseBefore } from 'routing-controllers';
+import { Get, JsonController, Post, Body, HttpCode, Param, Req, Res, UseBefore } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 import { Inject, Service } from 'typedi';
 import { AuthMiddleware } from '../middlewares/AuthMiddleware';
@@ -20,6 +20,11 @@ import {
   IncomeProofAAConsentResponse,
   FinancialDataRequestResponse,
   IncomeProofStatusResponse,
+  NomineeRequest,
+  SIGNATURE_UPLOAD_BODY,
+  ADD_NOMINEE_BODY,
+  DigilockerStartResponse,
+  DigilockerAadhaarDetailsResponse,
 } from '../dto/common.dto';
 
 @Service()
@@ -35,7 +40,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Add email to application',
     description: 'Associate an email address with the user application and send verification OTP',
-    tags: ['User Onboarding'],
+    tags: ['Email Verification'],
   })
   @ResponseSchema(UserResponse, { description: 'Email added and OTP sent successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid email' })
@@ -48,7 +53,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Verify email OTP',
     description: 'Verify the OTP sent to the email address',
-    tags: ['User Onboarding'],
+    tags: ['Email Verification'],
   })
   @ResponseSchema(UserResponse, { description: 'Email verified successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid OTP or email' })
@@ -64,7 +69,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Verify PAN Number',
     description: 'Validates PAN card with official registry, extracts user details, and checks KRA/CKYC status',
-    tags: ['User Onboarding', 'PAN Verification'],
+    tags: ['PAN Verification'],
   })
   @ResponseSchema(UserResponse, {
     description: 'PAN verified successfully',
@@ -82,7 +87,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Upload PAN card image',
     description: 'Upload PAN card image for verification',
-    tags: ['User Onboarding', 'PAN Verification'],
+    tags: ['Remaining'],
     requestBody: {
       content: {
         'multipart/form-data': {
@@ -123,7 +128,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Confirm PAN details',
     description: 'Confirm PAN verification details and proceed to next step',
-    tags: ['User Onboarding', 'PAN Verification'],
+    tags: ['Remaining'],
   })
   @ResponseSchema(UserResponse, { description: 'PAN details confirmed' })
   public async confirmPanDetails(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
@@ -182,8 +187,9 @@ export class OnboardingController {
   @HttpCode(200)
   @OpenAPI({
     summary: 'Update personal details',
-    description: 'Update user personal information including gender, marital status, occupation, etc.',
-    tags: ['User Onboarding'],
+    description:
+      'Update user personal information including gender, marital status, occupation, trading experience, segments, and optional family names.',
+    tags: ['Profile Details'],
   })
   @ResponseSchema(UserResponse, { description: 'Personal details updated successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid details' })
@@ -199,7 +205,7 @@ export class OnboardingController {
   @OpenAPI({
     summary: 'Add bank account',
     description: 'Verify and add bank account for trading settlements',
-    tags: ['User Onboarding', 'Bank Verification'],
+    tags: ['Bank Verification'],
   })
   @ResponseSchema(UserResponse, { description: 'Bank account verified successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Bank verification failed' })
@@ -216,7 +222,7 @@ export class OnboardingController {
     summary: 'Create RPD request',
     description:
       'Create Rapid Penny Drop (Reverse Penny Drop) verification request. Returns a UPI link for the user to make a ₹1 payment to verify their bank account.',
-    tags: ['User Onboarding', 'Bank Verification'],
+    tags: ['Bank Verification'],
   })
   @ResponseSchema(RPDCreateResponse, { description: 'RPD request created with UPI payment link' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Failed to create RPD request' })
@@ -230,7 +236,7 @@ export class OnboardingController {
     summary: 'Get RPD status',
     description:
       'Get current status of Rapid Penny Drop verification. Returns PENDING while waiting for payment, SUCCESS with bank details after successful verification, or FAILURE if verification failed.',
-    tags: ['User Onboarding', 'Bank Verification'],
+    tags: ['Bank Verification'],
   })
   @ResponseSchema(RPDStatusResponse, { description: 'RPD status and bank details (if verified)' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'RPD request not found' })
@@ -307,20 +313,34 @@ export class OnboardingController {
    */
   @Post('/add-signature')
   @HttpCode(200)
-  public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any): Promise<UserResponse | ErrorResponse> {
+  @OpenAPI({
+    summary: 'Upload signature',
+    description: "Upload the user's handwritten signature image. Send as multipart/form-data with field `signature`.",
+    tags: ['Profile Details'],
+    requestBody: SIGNATURE_UPLOAD_BODY,
+  })
+  @ResponseSchema(UserResponse, { description: 'Signature uploaded successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Signature image is missing or invalid' })
+  public async uploadSignature(@CurrentUser() user: UserPayload, @Req() request: any, @Res() response: any): Promise<any> {
     const files = request.files || [];
 
     if (!files || files.length === 0) {
-      return { success: false, message: 'Signature image is required' };
+      return response.status(400).json({ success: false, message: 'Signature image is required' });
     }
 
     const signatureFile = files.find((f: any) => f.fieldname === 'signature') || files[0];
 
     if (!signatureFile) {
-      return { success: false, message: 'Signature image not found' };
+      return response.status(400).json({ success: false, message: 'Signature image not found' });
     }
 
-    return await this.onboardingService.uploadSignature(user.applicationId!, signatureFile.buffer);
+    const result = await this.onboardingService.uploadSignature(user.applicationId!, signatureFile.buffer);
+
+    if (!result.success && result.validationError) {
+      return response.status(400).json({ success: false, message: result.message });
+    }
+
+    return response.status(200).json(result);
   }
 
   /**
@@ -328,11 +348,16 @@ export class OnboardingController {
    */
   @Post('/add-nominee')
   @HttpCode(200)
-  public async addNominee(
-    @CurrentUser() user: UserPayload,
-    @Body()
-    body: { name: string; relation: string; dateOfBirth: string; percentage: number; guardianName?: string; guardianRelation?: string }
-  ): Promise<UserResponse | ErrorResponse> {
+  @OpenAPI({
+    summary: 'Add nominees',
+    description:
+      'Add one or more nominees. Share percentages across all nominees must total 100. Guardian details required for minor nominees.',
+    tags: ['Profile Details'],
+    requestBody: ADD_NOMINEE_BODY,
+  })
+  @ResponseSchema(UserResponse, { description: 'Nominees added successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid nominee data or share percentages do not total 100' })
+  public async addNominee(@CurrentUser() user: UserPayload, @Body() body: NomineeRequest[]): Promise<any> {
     return await this.onboardingService.addNominee(user.applicationId!, body as any);
   }
 
@@ -354,7 +379,7 @@ export class OnboardingController {
       '1. **Skip** – set `skipIncomeProof: true` for non-FO segments.\n' +
       '2. **Account Aggregator** – set `useAccountAggregator: true`; returns a `redirectionUrl` for the user to approve consent in the AA webview.\n' +
       '3. **Document Upload** – attach the PDF buffer via multipart with `documentType` (e.g. ITR, SALARY_SLIP, BANK_STATEMENT).',
-    tags: ['User Onboarding', 'Income Proof'],
+    tags: ['Income Verification'],
     requestBody: {
       required: true,
       content: {
@@ -393,7 +418,7 @@ export class OnboardingController {
     description:
       'Triggers a Financial Information (FI) data fetch from the Account Aggregator after the user has approved consent in the AA webview. ' +
       'Returns the `sessionId` and `consentStatus` needed to later poll `/income-proof/status`.',
-    tags: ['User Onboarding', 'Income Proof'],
+    tags: ['Income Verification'],
     requestBody: {
       required: true,
       content: {
@@ -428,7 +453,7 @@ export class OnboardingController {
       'Polls the HyperVerge AAFIStatus API for the current financial data request status. ' +
       'When `fiRequestStatus` is `READY`, automatically fetches the full financial data via the AAFIData API and returns the accounts. ' +
       'Possible `fiRequestStatus` values: `PENDING`, `READY`, `FAILED`.',
-    tags: ['User Onboarding', 'Income Proof'],
+    tags: ['Income Verification'],
   })
   @ResponseSchema(IncomeProofStatusResponse, {
     description:
@@ -669,5 +694,43 @@ On success the response includes the pre-signed S3 URL of the signed document re
     }
 
     return await this.onboardingService.setStep(user.applicationId!, body.currentStep, body.nextStep);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Digilocker Address Flow
+  // ---------------------------------------------------------------------------
+
+  @Post('/digilocker/start')
+  @HttpCode(200)
+  @OpenAPI({
+    summary: 'Initiate Digilocker flow',
+    description: `Starts the Digilocker OAuth authentication flow via HyperVerge.
+
+Returns a Digilocker authorization URL — redirect the user to this URL. After the user authenticates with Digilocker, call **GET /user/digilocker/aadhaar-details** to fetch their Aadhaar address.
+
+The session is valid for 30 minutes.`,
+    tags: ['CKYC / Aadhaar verification'],
+  })
+  @ResponseSchema(DigilockerStartResponse, { description: 'Digilocker flow initiated' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Application not found' })
+  public async initiateDigilockerFlow(@CurrentUser() user: UserPayload): Promise<DigilockerStartResponse | ErrorResponse> {
+    return await this.onboardingService.initiateDigilockerFlow(user.applicationId!);
+  }
+
+  @Get('/digilocker/aadhaar-details')
+  @HttpCode(200)
+  @OpenAPI({
+    summary: 'Get Aadhaar address details from Digilocker',
+    description: `Fetches the user's Aadhaar address details from Digilocker after they have completed the OAuth authentication flow.
+
+Call this endpoint after the user has been redirected back from Digilocker (i.e. after calling **POST /user/digilocker/start** and the user has authenticated).
+
+The session (transactionId) is single-use and is invalidated after a successful fetch.`,
+    tags: ['CKYC / Aadhaar verification'],
+  })
+  @ResponseSchema(DigilockerAadhaarDetailsResponse, { description: 'Aadhaar details fetched successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Session expired or not initiated' })
+  public async getAadhaarAddressDetails(@CurrentUser() user: UserPayload): Promise<DigilockerAadhaarDetailsResponse | ErrorResponse> {
+    return await this.onboardingService.getAadhaarAddressDetails(user.applicationId!);
   }
 }
