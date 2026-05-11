@@ -21,7 +21,7 @@ import {
   validateDocumentNumber,
 } from '../utils/kycHelpers';
 import { getLabels } from '../utils/getLabels';
-import { PersonalDetailsLabels } from '../constants/UIStrings';
+import { PersonalDetailsLabels, NomineeLabels } from '../constants/UIStrings';
 import {
   OnboardingStep,
   Workflow,
@@ -1609,7 +1609,10 @@ export class OnboardingService {
   /**
    * Add Nominee
    */
-  async addNominee(applicationId: string, nominees: Nominee[]): Promise<any> {
+  async addNominee(
+    applicationId: string,
+    nominees: Nominee[]
+  ): Promise<{ success: boolean; message: string; nominees?: any[]; user?: any; data?: { labels: NomineeLabels } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1781,6 +1784,9 @@ export class OnboardingService {
           location: updatedApplication.location,
           accounts: updatedApplication.accounts,
         },
+        data: {
+          labels: getLabels('nominee', 'en'),
+        },
       };
     } catch (error) {
       console.error('[OnboardingService] Add nominee error:', error);
@@ -1791,7 +1797,7 @@ export class OnboardingService {
   /**
    * Skip Nominee
    */
-  async skipNominee(applicationId: string): Promise<{ success: boolean; message: string; user?: any }> {
+  async skipNominee(applicationId: string): Promise<{ success: boolean; message: string; user?: any; data?: { labels: NomineeLabels } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1820,6 +1826,9 @@ export class OnboardingService {
               nextStep: updatedApplication.nextStep,
             }
           : undefined,
+        data: {
+          labels: getLabels('nominee', 'en'),
+        },
       };
     } catch (error) {
       console.error('[OnboardingService] Skip nominee error:', error);

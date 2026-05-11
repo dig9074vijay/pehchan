@@ -82,6 +82,69 @@ export interface PersonalDetailsLabels {
   fandoWarningModalCtaRemove: string;
 }
 
+export interface NomineeLabels {
+  // Page header
+  stepLabel: string;
+  pageTitle: string;
+  // Selection screen
+  optionAddNomineeTitle: string;
+  optionAddNomineeBadge: string;
+  optionAddNomineeDescription: string;
+  optionSkipTitle: string;
+  optionSkipDescription: string;
+  ctaContinue: string;
+  // Form — section header (use with nominee number e.g. 'NOMINEE #1')
+  nomineeCardHeaderPrefix: string;
+  // Form — field labels
+  nomineeNameLabel: string;
+  nomineeNamePlaceholder: string;
+  relationshipLabel: string;
+  relationshipPlaceholder: string;
+  mobileNumberLabel: string;
+  mobileNumberPlaceholder: string;
+  emailAddressLabel: string;
+  emailAddressPlaceholder: string;
+  addressLine1Label: string;
+  addressLine1Placeholder: string;
+  addressLine2Label: string;
+  addressLine2Placeholder: string;
+  pincodeLabel: string;
+  pincodePlaceholder: string;
+  sharePercentageLabel: string;
+  sharePercentagePlaceholder: string;
+  sharePercentageSuffix: string;
+  documentTypeLabel: string;
+  documentTypePlaceholder: string;
+  documentNumberLabel: string;
+  documentNumberPlaceholder: string;
+  // Title options
+  //
+  // titleOptionMr: string;
+  // titleOptionMrs: string;
+  // titleOptionMiss: string;
+  // titleOptionMs: string;
+  //titleOptionMessrs: string;
+  // Relationship options
+  //
+  // relationOptionSpouse: string;
+  // relationOptionSon: string;
+  // relationOptionDaughter: string;
+  // relationOptionFather: string;
+  // relationOptionMother: string;
+  // relationOptionBrother: string;
+  // relationOptionSister: string;
+  // relationOptionGrandSon: string;
+  // relationOptionGrandDaughter: string;
+  // relationOptionGrandFather: string;
+  // relationOptionGrandMother: string;
+  // relationOptionOthers: string;
+  //
+  // Form actions
+  ctaAddAnotherNominee: string;
+  ctaSaveAndContinue: string;
+  ctaSkipNominees: string;
+}
+
 // Add new section interfaces here as screens are added, e.g.:
 // export interface BankDetailsLabels { ... }
 
@@ -90,6 +153,7 @@ export type UIStringSection = keyof SectionLabels;
 // Maps section name → its label interface. getLabels<S> uses this for return type inference.
 export type SectionLabels = {
   personalDetails: PersonalDetailsLabels;
+  nominee: NomineeLabels;
 };
 
 export const UI_STRINGS: Record<SupportedLocale, SectionLabels> = {
@@ -184,6 +248,72 @@ export const UI_STRINGS: Record<SupportedLocale, SectionLabels> = {
       fandoWarningModalBodyHighlight: 'we might not be able to enable F&O segment',
       fandoWarningModalCtaReselect: 'RESELECT INCOME',
       fandoWarningModalCtaRemove: 'REMOVE F&O',
+    },
+    nominee: {
+      // ── Page header ────────────────────────────────────────────────────────
+      stepLabel: '3. PROFILE DETAILS',
+      pageTitle: 'Add Nominees for your Investments',
+
+      // ── Selection screen ───────────────────────────────────────────────────
+      optionAddNomineeTitle: 'Add Nominee',
+      optionAddNomineeBadge: 'Recommended',
+      optionAddNomineeDescription: 'Nominee details are required to designate a beneficiary for your account in case of unforeseen events.',
+      optionSkipTitle: "I don't want to add nominees now",
+      optionSkipDescription: 'Do it later from the profile settings',
+      ctaContinue: 'CONTINUE',
+
+      // ── Form — section header ──────────────────────────────────────────────
+      // Client appends the nominee number: `${nomineeCardHeaderPrefix}${n}` → 'NOMINEE #1'
+      nomineeCardHeaderPrefix: 'NOMINEE #',
+
+      // ── Form — field labels & placeholders ────────────────────────────────
+      nomineeNameLabel: 'Nominee Name*',
+      nomineeNamePlaceholder: 'Enter nominee name',
+      relationshipLabel: 'Relationship*',
+      relationshipPlaceholder: 'Enter your relationship with nominee',
+      mobileNumberLabel: 'Mobile Number*',
+      mobileNumberPlaceholder: 'Enter Mobile Number',
+      emailAddressLabel: 'Email Address*',
+      emailAddressPlaceholder: 'Enter email address',
+      addressLine1Label: 'Address line 1*',
+      addressLine1Placeholder: 'Enter address line 1',
+      addressLine2Label: 'Address line 2',
+      addressLine2Placeholder: 'Enter address line 2 (Optional)',
+      pincodeLabel: 'Pincode',
+      pincodePlaceholder: 'Enter pincode',
+      sharePercentageLabel: 'Share Percentage',
+      sharePercentagePlaceholder: 'eg: 50%',
+      sharePercentageSuffix: '%',
+      documentTypeLabel: 'Document Type',
+      documentTypePlaceholder: 'Select type',
+      documentNumberLabel: 'Document Number',
+      documentNumberPlaceholder: 'Enter Number',
+
+      // ── Title options ──────────────────────────────────────────────────────
+      // titleOptionMr: 'Mr',
+      // titleOptionMrs: 'Mrs',
+      // titleOptionMiss: 'Miss',
+      // titleOptionMs: 'Ms',
+      // titleOptionMessrs: 'M/S',
+
+      // ── Relationship options ───────────────────────────────────────────────
+      // relationOptionSpouse: 'Spouse',
+      // relationOptionSon: 'Son',
+      // relationOptionDaughter: 'Daughter',
+      // relationOptionFather: 'Father',
+      // relationOptionMother: 'Mother',
+      // relationOptionBrother: 'Brother',
+      // relationOptionSister: 'Sister',
+      // relationOptionGrandSon: 'Grand-Son',
+      // relationOptionGrandDaughter: 'Grand-Daughter',
+      // relationOptionGrandFather: 'Grand-Father',
+      // relationOptionGrandMother: 'Grand-Mother',
+      // relationOptionOthers: 'Others',
+
+      // ── Form actions ───────────────────────────────────────────────────────
+      ctaAddAnotherNominee: '+ ADD ANOTHER NOMINEE DETAILS',
+      ctaSaveAndContinue: 'SAVE & CONTINUE',
+      ctaSkipNominees: "I DON'T WANT TO ADD NOMINEES",
     },
   },
 };
