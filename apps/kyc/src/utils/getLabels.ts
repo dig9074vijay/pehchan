@@ -1,4 +1,5 @@
-import { SupportedLocale, UIStringSection, SectionLabels, UI_STRINGS } from '../constants/UIStrings';
+import { SupportedLocale, UIStringSection, SectionLabels } from '../constants/UIStringTypes';
+import { UI_STRINGS } from '../constants/UIStrings';
 
 /**
  * Returns the UI label map for a given section and locale.
