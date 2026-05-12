@@ -21,7 +21,7 @@ import {
   validateDocumentNumber,
 } from '../utils/kycHelpers';
 import { getLabels } from '../utils/getLabels';
-import { PersonalDetailsLabels, NomineeLabelsDTO, SignatureLabelsDTO } from '../constants/UIStrings';
+import { PersonalDetailsLabelsDTO, NomineeLabelsDTO, SignatureLabelsDTO } from '../constants/UIStrings';
 import {
   OnboardingStep,
   Workflow,
@@ -901,7 +901,7 @@ export class OnboardingService {
   async updatePersonalDetails(
     applicationId: string,
     details: PersonalDetails
-  ): Promise<{ success: boolean; message: string; user?: any; data?: { labels: PersonalDetailsLabels } }> {
+  ): Promise<{ success: boolean; message: string; user?: any; data?: { labels: PersonalDetailsLabelsDTO } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1015,9 +1015,70 @@ export class OnboardingService {
           createdAt: updatedApplication.createdAt,
           updatedAt: updatedApplication.updatedAt,
         },
-        data: {
-          labels: getLabels('personalDetails', 'en'),
-        },
+        data: (() => {
+          const pdLabels = getLabels('personalDetails', 'en');
+          return {
+            labels: {
+              stepLabel: pdLabels.stepLabel,
+              pageTitle: pdLabels.pageTitle,
+              pageSubtitle: pdLabels.pageSubtitle,
+              genderLabel: pdLabels.genderLabel,
+              genderOptions: [pdLabels.genderOptionMale, pdLabels.genderOptionFemale, pdLabels.genderOptionNonBinary],
+              genderError: pdLabels.genderError,
+              fatherNameLabel: pdLabels.fatherNameLabel,
+              fatherNamePlaceholder: pdLabels.fatherNamePlaceholder,
+              fatherNameError: pdLabels.fatherNameError,
+              occupationLabel: pdLabels.occupationLabel,
+              occupationOptions: [
+                pdLabels.occupationOptionBusiness,
+                pdLabels.occupationOptionPrivateSector,
+                pdLabels.occupationOptionPublicSector,
+                pdLabels.occupationOptionGovernmentService,
+                pdLabels.occupationOptionProfessional,
+                pdLabels.occupationOptionOthers,
+              ],
+              occupationError: pdLabels.occupationError,
+              tradingExperienceLabel: pdLabels.tradingExperienceLabel,
+              tradingExperiencePlaceholder: pdLabels.tradingExperiencePlaceholder,
+              tradingExperienceOptions: [
+                pdLabels.tradingExperienceOptionBelow1Year,
+                pdLabels.tradingExperienceOption1To3Years,
+                pdLabels.tradingExperienceOption3To5Years,
+                pdLabels.tradingExperienceOptionAbove5Years,
+              ],
+              tradingExperienceError: pdLabels.tradingExperienceError,
+              incomeSegmentLabel: pdLabels.incomeSegmentLabel,
+              incomeSegmentPlaceholder: pdLabels.incomeSegmentPlaceholder,
+              incomeSegmentOptions: [
+                pdLabels.incomeSegmentOptionBelow1Lac,
+                pdLabels.incomeSegmentOption1To5Lac,
+                pdLabels.incomeSegmentOption5To10Lac,
+                pdLabels.incomeSegmentOption1To25Lac,
+                pdLabels.incomeSegmentOption25LacTo1Cr,
+                pdLabels.incomeSegmentOptionAbove1Cr,
+              ],
+              incomeSegmentError: pdLabels.incomeSegmentError,
+              segmentsLabel: pdLabels.segmentsLabel,
+              segmentsOptions: [
+                pdLabels.segmentsOptionEquityNSE,
+                pdLabels.segmentsOptionEquityBSE,
+                pdLabels.segmentsOptionFAndONSE,
+                pdLabels.segmentsOptionFAndOBSE,
+              ],
+              segmentsError: pdLabels.segmentsError,
+              ctaConfirmAndProceed: pdLabels.ctaConfirmAndProceed,
+              termsPrefix: pdLabels.termsPrefix,
+              termsLinkText: pdLabels.termsLinkText,
+              termsSuffix: pdLabels.termsSuffix,
+              termsLinkKey: pdLabels.termsLinkKey,
+              fandoWarningModalTitle: pdLabels.fandoWarningModalTitle,
+              fandoWarningModalBodyPrefix: pdLabels.fandoWarningModalBodyPrefix,
+              fandoWarningModalBodyHighlight: pdLabels.fandoWarningModalBodyHighlight,
+              fandoWarningModalCtaReselect: pdLabels.fandoWarningModalCtaReselect,
+              fandoWarningModalCtaRemove: pdLabels.fandoWarningModalCtaRemove,
+            },
+          };
+        })(),
       };
     } catch (error) {
       console.error('[OnboardingService] Update personal details error:', error);

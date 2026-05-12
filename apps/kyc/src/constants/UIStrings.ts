@@ -176,6 +176,57 @@ export interface SignatureLabels {
 // Add new section interfaces here as screens are added, e.g.:
 // export interface BankDetailsLabels { ... }
 
+/** DTO shape returned to clients — groups option sets as arrays instead of individual keys. */
+export interface PersonalDetailsLabelsDTO {
+  stepLabel: string;
+  pageTitle: string;
+  pageSubtitle: string;
+  // Gender
+  genderLabel: string;
+  /** [Male, Female, Non-Binary] */
+  genderOptions: string[];
+  genderError: string;
+  // Father name
+  fatherNameLabel: string;
+  fatherNamePlaceholder: string;
+  fatherNameError: string;
+  // Occupation
+  occupationLabel: string;
+  /** [Business, Private Sector, Public Sector, Government Service, Professional, Others] */
+  occupationOptions: string[];
+  occupationError: string;
+  // Trading experience
+  tradingExperienceLabel: string;
+  tradingExperiencePlaceholder: string;
+  /** [Below 1 Year, 1-3 Years, 3-5 Years, Above 5 Years] */
+  tradingExperienceOptions: string[];
+  tradingExperienceError: string;
+  // Annual income
+  incomeSegmentLabel: string;
+  incomeSegmentPlaceholder: string;
+  /** [Below 1 Lac, 1-5 Lac, 5-10 Lac, 10-25 Lac, 25 Lac-1 Cr, Above 1 Cr] */
+  incomeSegmentOptions: string[];
+  incomeSegmentError: string;
+  // Segments
+  segmentsLabel: string;
+  /** [Equity NSE, Equity BSE, F&O NSE, F&O BSE] */
+  segmentsOptions: string[];
+  segmentsError: string;
+  // CTA
+  ctaConfirmAndProceed: string;
+  // Terms
+  termsPrefix: string;
+  termsLinkText: string;
+  termsSuffix: string;
+  termsLinkKey: string;
+  // F&O warning modal
+  fandoWarningModalTitle: string;
+  fandoWarningModalBodyPrefix: string;
+  fandoWarningModalBodyHighlight: string;
+  fandoWarningModalCtaReselect: string;
+  fandoWarningModalCtaRemove: string;
+}
+
 /** DTO shape returned to clients — mirrors NomineeLabels with all fields explicitly declared. */
 export interface NomineeLabelsDTO {
   stepLabel: string;
