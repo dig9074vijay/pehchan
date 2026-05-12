@@ -176,7 +176,44 @@ export interface SignatureLabels {
 // Add new section interfaces here as screens are added, e.g.:
 // export interface BankDetailsLabels { ... }
 
-/** DTO shape returned to clients — groups option sets as arrays instead of individual keys. */
+/** DTO shape returned to clients — mirrors NomineeLabels with all fields explicitly declared. */
+export interface NomineeLabelsDTO {
+  stepLabel: string;
+  pageTitle: string;
+  optionAddNomineeTitle: string;
+  optionAddNomineeBadge: string;
+  optionAddNomineeDescription: string;
+  optionSkipTitle: string;
+  optionSkipDescription: string;
+  ctaContinue: string;
+  nomineeCardHeaderPrefix: string;
+  nomineeNameLabel: string;
+  nomineeNamePlaceholder: string;
+  relationshipLabel: string;
+  relationshipPlaceholder: string;
+  mobileNumberLabel: string;
+  mobileNumberPlaceholder: string;
+  emailAddressLabel: string;
+  emailAddressPlaceholder: string;
+  addressLine1Label: string;
+  addressLine1Placeholder: string;
+  addressLine2Label: string;
+  addressLine2Placeholder: string;
+  pincodeLabel: string;
+  pincodePlaceholder: string;
+  sharePercentageLabel: string;
+  sharePercentagePlaceholder: string;
+  sharePercentageSuffix: string;
+  documentTypeLabel: string;
+  documentTypePlaceholder: string;
+  documentNumberLabel: string;
+  documentNumberPlaceholder: string;
+  ctaAddAnotherNominee: string;
+  ctaSaveAndContinue: string;
+  ctaSkipNominees: string;
+}
+
+/** DTO shape returned to clients — mirrors NomineeLabels with all fields explicitly declared. */
 export interface SignatureLabelsDTO {
   stepLabel: string;
   pageTitle: string;

@@ -21,7 +21,7 @@ import {
   validateDocumentNumber,
 } from '../utils/kycHelpers';
 import { getLabels } from '../utils/getLabels';
-import { PersonalDetailsLabels, NomineeLabels, SignatureLabelsDTO } from '../constants/UIStrings';
+import { PersonalDetailsLabels, NomineeLabelsDTO, SignatureLabelsDTO } from '../constants/UIStrings';
 import {
   OnboardingStep,
   Workflow,
@@ -1640,7 +1640,7 @@ export class OnboardingService {
   async addNominee(
     applicationId: string,
     nominees: Nominee[]
-  ): Promise<{ success: boolean; message: string; nominees?: any[]; user?: any; data?: { labels: NomineeLabels } }> {
+  ): Promise<{ success: boolean; message: string; nominees?: any[]; user?: any; data?: { labels: NomineeLabelsDTO } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1812,9 +1812,46 @@ export class OnboardingService {
           location: updatedApplication.location,
           accounts: updatedApplication.accounts,
         },
-        data: {
-          labels: getLabels('nominee', 'en'),
-        },
+        data: (() => {
+          const nomineeLabels = getLabels('nominee', 'en');
+          return {
+            labels: {
+              stepLabel: nomineeLabels.stepLabel,
+              pageTitle: nomineeLabels.pageTitle,
+              optionAddNomineeTitle: nomineeLabels.optionAddNomineeTitle,
+              optionAddNomineeBadge: nomineeLabels.optionAddNomineeBadge,
+              optionAddNomineeDescription: nomineeLabels.optionAddNomineeDescription,
+              optionSkipTitle: nomineeLabels.optionSkipTitle,
+              optionSkipDescription: nomineeLabels.optionSkipDescription,
+              ctaContinue: nomineeLabels.ctaContinue,
+              nomineeCardHeaderPrefix: nomineeLabels.nomineeCardHeaderPrefix,
+              nomineeNameLabel: nomineeLabels.nomineeNameLabel,
+              nomineeNamePlaceholder: nomineeLabels.nomineeNamePlaceholder,
+              relationshipLabel: nomineeLabels.relationshipLabel,
+              relationshipPlaceholder: nomineeLabels.relationshipPlaceholder,
+              mobileNumberLabel: nomineeLabels.mobileNumberLabel,
+              mobileNumberPlaceholder: nomineeLabels.mobileNumberPlaceholder,
+              emailAddressLabel: nomineeLabels.emailAddressLabel,
+              emailAddressPlaceholder: nomineeLabels.emailAddressPlaceholder,
+              addressLine1Label: nomineeLabels.addressLine1Label,
+              addressLine1Placeholder: nomineeLabels.addressLine1Placeholder,
+              addressLine2Label: nomineeLabels.addressLine2Label,
+              addressLine2Placeholder: nomineeLabels.addressLine2Placeholder,
+              pincodeLabel: nomineeLabels.pincodeLabel,
+              pincodePlaceholder: nomineeLabels.pincodePlaceholder,
+              sharePercentageLabel: nomineeLabels.sharePercentageLabel,
+              sharePercentagePlaceholder: nomineeLabels.sharePercentagePlaceholder,
+              sharePercentageSuffix: nomineeLabels.sharePercentageSuffix,
+              documentTypeLabel: nomineeLabels.documentTypeLabel,
+              documentTypePlaceholder: nomineeLabels.documentTypePlaceholder,
+              documentNumberLabel: nomineeLabels.documentNumberLabel,
+              documentNumberPlaceholder: nomineeLabels.documentNumberPlaceholder,
+              ctaAddAnotherNominee: nomineeLabels.ctaAddAnotherNominee,
+              ctaSaveAndContinue: nomineeLabels.ctaSaveAndContinue,
+              ctaSkipNominees: nomineeLabels.ctaSkipNominees,
+            },
+          };
+        })(),
       };
     } catch (error) {
       console.error('[OnboardingService] Add nominee error:', error);
@@ -1825,7 +1862,9 @@ export class OnboardingService {
   /**
    * Skip Nominee
    */
-  async skipNominee(applicationId: string): Promise<{ success: boolean; message: string; user?: any; data?: { labels: NomineeLabels } }> {
+  async skipNominee(
+    applicationId: string
+  ): Promise<{ success: boolean; message: string; user?: any; data?: { labels: NomineeLabelsDTO } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1854,9 +1893,46 @@ export class OnboardingService {
               nextStep: updatedApplication.nextStep,
             }
           : undefined,
-        data: {
-          labels: getLabels('nominee', 'en'),
-        },
+        data: (() => {
+          const nomineeLabels = getLabels('nominee', 'en');
+          return {
+            labels: {
+              stepLabel: nomineeLabels.stepLabel,
+              pageTitle: nomineeLabels.pageTitle,
+              optionAddNomineeTitle: nomineeLabels.optionAddNomineeTitle,
+              optionAddNomineeBadge: nomineeLabels.optionAddNomineeBadge,
+              optionAddNomineeDescription: nomineeLabels.optionAddNomineeDescription,
+              optionSkipTitle: nomineeLabels.optionSkipTitle,
+              optionSkipDescription: nomineeLabels.optionSkipDescription,
+              ctaContinue: nomineeLabels.ctaContinue,
+              nomineeCardHeaderPrefix: nomineeLabels.nomineeCardHeaderPrefix,
+              nomineeNameLabel: nomineeLabels.nomineeNameLabel,
+              nomineeNamePlaceholder: nomineeLabels.nomineeNamePlaceholder,
+              relationshipLabel: nomineeLabels.relationshipLabel,
+              relationshipPlaceholder: nomineeLabels.relationshipPlaceholder,
+              mobileNumberLabel: nomineeLabels.mobileNumberLabel,
+              mobileNumberPlaceholder: nomineeLabels.mobileNumberPlaceholder,
+              emailAddressLabel: nomineeLabels.emailAddressLabel,
+              emailAddressPlaceholder: nomineeLabels.emailAddressPlaceholder,
+              addressLine1Label: nomineeLabels.addressLine1Label,
+              addressLine1Placeholder: nomineeLabels.addressLine1Placeholder,
+              addressLine2Label: nomineeLabels.addressLine2Label,
+              addressLine2Placeholder: nomineeLabels.addressLine2Placeholder,
+              pincodeLabel: nomineeLabels.pincodeLabel,
+              pincodePlaceholder: nomineeLabels.pincodePlaceholder,
+              sharePercentageLabel: nomineeLabels.sharePercentageLabel,
+              sharePercentagePlaceholder: nomineeLabels.sharePercentagePlaceholder,
+              sharePercentageSuffix: nomineeLabels.sharePercentageSuffix,
+              documentTypeLabel: nomineeLabels.documentTypeLabel,
+              documentTypePlaceholder: nomineeLabels.documentTypePlaceholder,
+              documentNumberLabel: nomineeLabels.documentNumberLabel,
+              documentNumberPlaceholder: nomineeLabels.documentNumberPlaceholder,
+              ctaAddAnotherNominee: nomineeLabels.ctaAddAnotherNominee,
+              ctaSaveAndContinue: nomineeLabels.ctaSaveAndContinue,
+              ctaSkipNominees: nomineeLabels.ctaSkipNominees,
+            },
+          };
+        })(),
       };
     } catch (error) {
       console.error('[OnboardingService] Skip nominee error:', error);
