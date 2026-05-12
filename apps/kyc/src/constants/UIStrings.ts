@@ -145,8 +145,58 @@ export interface NomineeLabels {
   ctaSkipNominees: string;
 }
 
+export interface SignatureLabels {
+  // Page header
+  stepLabel: string;
+  pageTitle: string;
+  pageSubtitle: string;
+  // Declaration section
+  declarationTitle: string;
+  declarationPoint1: string;
+  declarationPoint2: string;
+  declarationPoint3: string;
+  // Running account authorization
+  runningAccountAuthLabel: string;
+  runningAccountAuthOption30Days: string;
+  runningAccountAuthOption60Days: string;
+  runningAccountAuthOption90Days: string;
+  // Contract note preference
+  contractNoteLabel: string;
+  contractNoteOptionElectronic: string;
+  contractNoteOptionPhysical: string;
+  // Signature chooser
+  chooseSignatureTitle: string;
+  drawSignatureLink: string;
+  drawSignatureTitle: string;
+  clearButton: string;
+  // CTA
+  ctaButton: string;
+}
+
 // Add new section interfaces here as screens are added, e.g.:
 // export interface BankDetailsLabels { ... }
+
+/** DTO shape returned to clients — groups option sets as arrays instead of individual keys. */
+export interface SignatureLabelsDTO {
+  stepLabel: string;
+  pageTitle: string;
+  pageSubtitle: string;
+  declarationTitle: string;
+  declarationPoint1: string;
+  declarationPoint2: string;
+  declarationPoint3: string;
+  runningAccountAuthLabel: string;
+  /** [30 days, 60 days, 90 days] */
+  runningAccountAuthOptions: string[];
+  contractNoteLabel: string;
+  /** [Electronic, Physical] */
+  contractNoteOptions: string[];
+  chooseSignatureTitle: string;
+  drawSignatureLink: string;
+  drawSignatureTitle: string;
+  clearButton: string;
+  ctaButton: string;
+}
 
 export type UIStringSection = keyof SectionLabels;
 
@@ -154,6 +204,7 @@ export type UIStringSection = keyof SectionLabels;
 export type SectionLabels = {
   personalDetails: PersonalDetailsLabels;
   nominee: NomineeLabels;
+  signature: SignatureLabels;
 };
 
 export const UI_STRINGS: Record<SupportedLocale, SectionLabels> = {
@@ -314,6 +365,38 @@ export const UI_STRINGS: Record<SupportedLocale, SectionLabels> = {
       ctaAddAnotherNominee: '+ ADD ANOTHER NOMINEE DETAILS',
       ctaSaveAndContinue: 'SAVE & CONTINUE',
       ctaSkipNominees: "I DON'T WANT TO ADD NOMINEES",
+    },
+    signature: {
+      // ── Page header ────────────────────────────────────────────────────────
+      stepLabel: '3. PROFILE DETAILS',
+      pageTitle: 'Signature Verification',
+      pageSubtitle: 'Provide your valid signature to verify below declarations',
+
+      // ── Declaration ────────────────────────────────────────────────────────
+      declarationTitle: 'By accepting, you are agreeing to the following conditions:',
+      declarationPoint1: 'No regulatory action taken against the client in past 3 years.',
+      declarationPoint2: "I'm an Indian citizen and residing in India.",
+      declarationPoint3: "I'm not a PEP (politically exposed person) or related to a PEP.",
+
+      // ── Running account authorization ──────────────────────────────────────
+      runningAccountAuthLabel: 'Running Account Authorization for :',
+      runningAccountAuthOption30Days: '30 Days',
+      runningAccountAuthOption60Days: '60 Days',
+      runningAccountAuthOption90Days: '90 Days',
+
+      // ── Contract note preference ───────────────────────────────────────────
+      contractNoteLabel: 'Preferred mode to receive contract note:',
+      contractNoteOptionElectronic: 'Electronics',
+      contractNoteOptionPhysical: 'Physical',
+
+      // ── Signature chooser ──────────────────────────────────────────────────
+      chooseSignatureTitle: 'Choose your signature',
+      drawSignatureLink: 'OR DRAW YOUR SIGNATURE',
+      drawSignatureTitle: 'Draw your signature below',
+      clearButton: 'CLEAR',
+
+      // ── CTA ────────────────────────────────────────────────────────────────
+      ctaButton: 'AGREE & PROCEED',
     },
   },
 };

@@ -21,7 +21,7 @@ import {
   validateDocumentNumber,
 } from '../utils/kycHelpers';
 import { getLabels } from '../utils/getLabels';
-import { PersonalDetailsLabels, NomineeLabels } from '../constants/UIStrings';
+import { PersonalDetailsLabels, NomineeLabels, SignatureLabelsDTO } from '../constants/UIStrings';
 import {
   OnboardingStep,
   Workflow,
@@ -1496,7 +1496,7 @@ export class OnboardingService {
   async uploadSignature(
     applicationId: string,
     signatureBuffer: Buffer
-  ): Promise<{ success: boolean; message: string; validationError?: boolean; user?: any }> {
+  ): Promise<{ success: boolean; message: string; validationError?: boolean; user?: any; data?: { labels: SignatureLabelsDTO } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1551,6 +1551,33 @@ export class OnboardingService {
       return {
         success: true,
         message: 'Signature uploaded successfully',
+        data: (() => {
+          const signatureLabels = getLabels('signature', 'en');
+          return {
+            labels: {
+              stepLabel: signatureLabels.stepLabel,
+              pageTitle: signatureLabels.pageTitle,
+              pageSubtitle: signatureLabels.pageSubtitle,
+              declarationTitle: signatureLabels.declarationTitle,
+              declarationPoint1: signatureLabels.declarationPoint1,
+              declarationPoint2: signatureLabels.declarationPoint2,
+              declarationPoint3: signatureLabels.declarationPoint3,
+              runningAccountAuthLabel: signatureLabels.runningAccountAuthLabel,
+              runningAccountAuthOptions: [
+                signatureLabels.runningAccountAuthOption30Days,
+                signatureLabels.runningAccountAuthOption60Days,
+                signatureLabels.runningAccountAuthOption90Days,
+              ],
+              contractNoteLabel: signatureLabels.contractNoteLabel,
+              contractNoteOptions: [signatureLabels.contractNoteOptionElectronic, signatureLabels.contractNoteOptionPhysical],
+              chooseSignatureTitle: signatureLabels.chooseSignatureTitle,
+              drawSignatureLink: signatureLabels.drawSignatureLink,
+              drawSignatureTitle: signatureLabels.drawSignatureTitle,
+              clearButton: signatureLabels.clearButton,
+              ctaButton: signatureLabels.ctaButton,
+            },
+          };
+        })(),
         user: {
           id: updatedApplication!.id,
           phone: updatedApplication!.phone,
@@ -1576,6 +1603,7 @@ export class OnboardingService {
           aadhaarNumber: updatedApplication!.aadhaarNumber,
           locationCapturedAt: updatedApplication!.locationCapturedAt,
           ipAddress: updatedApplication!.ipAddress,
+          contractNotePreference: updatedApplication!.contractNotePreference,
           settlementTimeFrame: updatedApplication!.settlementTimeFrame,
           incomeProofDocumentType: updatedApplication!.incomeProofDocumentType,
           referredBy: updatedApplication!.referredBy,
