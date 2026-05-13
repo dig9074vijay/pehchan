@@ -1,17 +1,23 @@
-FROM node:20-alpine3.19
+FROM node:24.1-alpine
 
-RUN apk update \
-	&& apk add --no-cache \
+# Build/runtime deps:
+#  - bash, git, curl, openssh-client: tooling used by npm/lerna/scripts
+#  - python3, make, g++: required to build native node modules
+#  - libc6-compat: glibc shim so prebuilt linux-x64-gnu binaries can still load if needed
+RUN apk add --no-cache \
 		bash \
 		git \
 		curl \
 		openssh-client \
 		python3 \
 		make \
-		g++
+		g++ \
+		libc6-compat
 
 ARG NPM_AUTH_TOKEN
 ARG SERVICE_NAME
+
+ENV NPM_AUTH_TOKEN=${NPM_AUTH_TOKEN}
 
 WORKDIR /app
 
@@ -28,6 +34,9 @@ COPY apps/${SERVICE_NAME}/package*.json ./apps/${SERVICE_NAME}/
 COPY packages/*/package*.json ./packages/
 
 COPY .npmrc ./
+# Alpine is musl-based; the lockfile (generated on macOS) omits Linux
+# platform-specific Nx binaries, so install the musl one explicitly.
+# See https://github.com/npm/cli/issues/4828
 RUN npm install
 ADD . ./
 
@@ -35,7 +44,6 @@ ADD . ./
 RUN npx lerna run build --scope @pehchan/jwt-utils
 
 RUN npm run build --service=${SERVICE_NAME}
-ENV NPM_AUTH_TOKEN=${NPM_AUTH_TOKEN}
 
 # Copy and set up init script
 COPY apps/${SERVICE_NAME}/init.sh ./apps/${SERVICE_NAME}/init.sh

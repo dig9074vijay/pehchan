@@ -15,15 +15,24 @@
     "build:kyc": "lerna run build --scope @pehchan/kyc --include-dependencies",
     "dev:kyc": "lerna run dev --scope @pehchan/kyc --stream",
     "start:kyc": "lerna run start --scope @pehchan/kyc",
+    "build:auth": "lerna run build --scope @pehchan/auth --include-dependencies",
+    "dev:auth": "lerna run dev --scope @pehchan/auth --stream",
+    "dev-local:auth": "lerna run dev-local --scope @pehchan/auth --stream",
+    "start:auth": "lerna run start --scope @pehchan/auth",
     "migration:generate:kyc": "npm_config_name=$npm_config_name lerna run migration:generate --scope @pehchan/kyc",
     "migration:run:kyc": "lerna run migration:run:prod --scope @pehchan/kyc",
     "migration:revert:kyc": "lerna run migration:revert:prod --scope @pehchan/kyc",
     "migration:show:kyc": "lerna run migration:show:prod --scope @pehchan/kyc",
+    "migration:generate:auth": "npm_config_name=$npm_config_name lerna run migration:generate --scope @pehchan/auth",
+    "migration:run:auth": "lerna run migration:run:prod --scope @pehchan/auth",
+    "migration:revert:auth": "lerna run migration:revert:prod --scope @pehchan/auth",
+    "migration:show:auth": "lerna run migration:show:prod --scope @pehchan/auth",
     "test": "lerna run build && lerna run test",
     "test:coverage": "lerna run build && lerna run test:coverage",
     "prepare": "husky",
     "lint:github-action": "eslint",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "setup:local": "cd apps/auth && chmod +x setup.sh && ./setup.sh"
   },
   "keywords": [],
   "author": "",
@@ -46,10 +55,9 @@
     "ts-jest": "^29.1.1",
     "typescript-eslint": "^8.11.0"
   },
-  "dependencies": {
-    
-  },
+  "dependencies": {},
   "optionalDependencies": {
+    "@nx/nx-linux-x64-gnu": "16.10.0"
   },
   "husky": {
     "hooks": {

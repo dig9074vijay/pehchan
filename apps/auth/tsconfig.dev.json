@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": "../../",
+    "paths": {
+      "@pehchan/jwt-utils": ["packages/jwt-utils/src"]
+    }
+  }
+}

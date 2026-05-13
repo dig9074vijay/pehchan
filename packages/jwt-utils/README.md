@@ -69,10 +69,7 @@ const refreshToken = jwtUtils.generateRefreshToken({
 });
 
 // Or custom expiry
-const customRefreshToken = jwtUtils.generateRefreshToken(
-  { userId: 'user_123' },
-  '30d'
-);
+const customRefreshToken = jwtUtils.generateRefreshToken({ userId: 'user_123' }, '30d');
 ```
 
 ### Check Token Expiry
@@ -139,9 +136,11 @@ export class AuthService {
 ### `JWTUtils` Class
 
 #### Constructor
+
 - `constructor(config: JWTConfig)` - Create instance with configuration
 
 #### Methods
+
 - `generateToken(payload, options?)` - Generate JWT token
 - `verifyToken(token, options?)` - Verify and decode token
 - `decodeToken(token)` - Decode without verification
@@ -154,10 +153,10 @@ export class AuthService {
 
 ```typescript
 interface JWTConfig {
-  secret: string;          // JWT signing secret
-  expiresIn?: string | number;  // Default expiry (e.g., '24h', 86400)
-  issuer?: string;         // Token issuer
-  audience?: string;       // Token audience
+  secret: string; // JWT signing secret
+  expiresIn?: string | number; // Default expiry (e.g., '24h', 86400)
+  issuer?: string; // Token issuer
+  audience?: string; // Token audience
 }
 ```
 
@@ -165,8 +164,8 @@ interface JWTConfig {
 
 ```typescript
 interface TokenPayload extends JwtPayload {
-  userId: string;         // Required user ID
-  [key: string]: any;     // Additional custom claims
+  userId: string; // Required user ID
+  [key: string]: any; // Additional custom claims
 }
 ```
 

@@ -41,16 +41,18 @@ This implementation provides a robust rate limiting solution for OTP (One-Time P
 
 ```typescript
 const OTP_RATE_LIMIT_CONFIG = {
-    maxRequests: 5,        // Maximum requests allowed
-    windowSeconds: 300,    // 5 minutes time window
-    keyPrefix: "otp_rate_limit"  // Redis key prefix
+  maxRequests: 5, // Maximum requests allowed
+  windowSeconds: 300, // 5 minutes time window
+  keyPrefix: 'otp_rate_limit', // Redis key prefix
 };
 ```
 
 ## API Endpoints Affected
 
 ### POST /onboarding/login
+
 When OTP verification is required:
+
 - **Rate limited**: Yes
 - **Identifier**: Mobile number
 - **Response** (success):
@@ -75,6 +77,7 @@ When OTP verification is required:
   ```
 
 ### POST /onboarding/resend-otp
+
 - **Rate limited**: Yes
 - **Identifier**: Mobile number
 - **Request body**:
@@ -94,6 +97,7 @@ otp_rate_limit:<mobile_number>
 ```
 
 **Example:**
+
 ```
 otp_rate_limit:+1234567890
 ```
@@ -151,6 +155,7 @@ curl -X POST http://localhost:3000/onboarding/login \
 ```
 
 **Response** (200 OK):
+
 ```json
 {
   "success": true,
@@ -171,6 +176,7 @@ curl -X POST http://localhost:3000/onboarding/resend-otp \
 ```
 
 **Response** (429 Too Many Requests):
+
 ```json
 {
   "success": false,
@@ -205,24 +211,28 @@ APP_PORT=3000
 ## Best Practices Implemented
 
 ### ✓ Security
+
 - Per-user identification (mobile number)
 - Configurable rate limits
 - Automatic key expiration
 - Fail-safe mode (allows requests if Redis down)
 
 ### ✓ Performance
+
 - Atomic Redis operations
 - Efficient sliding window algorithm
 - Minimal memory footprint with TTL
 - No database queries for rate limiting
 
 ### ✓ User Experience
+
 - Clear error messages
 - Remaining attempts counter
 - Retry-after information
 - Reset time provided
 
 ### ✓ Observability
+
 - Comprehensive error logging
 - Remaining attempts tracking
 - Reset time calculation
@@ -233,6 +243,7 @@ APP_PORT=3000
 ### Manual Testing
 
 1. **Test normal flow**:
+
    ```bash
    for i in {1..3}; do
      curl -X POST http://localhost:3000/onboarding/login \
@@ -243,6 +254,7 @@ APP_PORT=3000
    ```
 
 2. **Test rate limit**:
+
    ```bash
    for i in {1..6}; do
      curl -X POST http://localhost:3000/onboarding/login \
@@ -296,24 +308,26 @@ redis-cli INFO memory
 ### Issue: Rate limit not working
 
 **Check:**
+
 1. Redis connection:
    ```bash
    redis-cli PING
    ```
 2. RedisService initialized:
    ```typescript
-   redisService.initialize()
+   redisService.initialize();
    ```
 3. Middleware registered in index.ts
 
 ### Issue: Too strict rate limiting
 
 **Solution:** Adjust configuration:
+
 ```typescript
 const OTP_RATE_LIMIT_CONFIG = {
-    maxRequests: 10,       // Increase limit
-    windowSeconds: 600,    // Increase window to 10 minutes
-    keyPrefix: "otp_rate_limit"
+  maxRequests: 10, // Increase limit
+  windowSeconds: 600, // Increase window to 10 minutes
+  keyPrefix: 'otp_rate_limit',
 };
 ```
 
@@ -322,6 +336,7 @@ const OTP_RATE_LIMIT_CONFIG = {
 **Behavior:** Rate limiter fails open (allows requests)
 
 **Logs:**
+
 ```
 Rate limiter error: [connection error]
 Rate limiter unavailable, allowing request
