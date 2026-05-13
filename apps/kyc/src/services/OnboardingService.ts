@@ -1523,7 +1523,6 @@ export class OnboardingService {
         data: {
           bankName: bankDetails.bank,
           branch: bankDetails.branch,
-          labels: this.getPersonalDetailsLabelsData().labels,
         },
       };
     } catch (error) {
@@ -1603,6 +1602,7 @@ export class OnboardingService {
           id: rpdId,
           intentLink: upiLink,
           qrCode,
+          labels: this.getPersonalDetailsLabelsData().labels,
         },
       };
     } catch (error) {
@@ -1732,7 +1732,14 @@ export class OnboardingService {
         return { success: false, message, data: { status: 'FAILURE', recommended } };
       }
 
-      return { success: true, message: 'RPD status fetched successfully', data: { status } };
+      return {
+        success: true,
+        message: 'RPD status fetched successfully',
+        data: {
+          status,
+          labels: this.getPersonalDetailsLabelsData().labels,
+        },
+      };
     } catch (error) {
       console.error('[OnboardingService] Get RPD status error:', error);
       return { success: false, message: 'Failed to get RPD status' };
