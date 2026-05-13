@@ -1093,6 +1093,34 @@ export class OnboardingService {
     };
   }
 
+  private getSignatureLabelsData(): { labels: SignatureLabelsDTO } {
+    const signatureLabels = getLabels('signature', 'en');
+    return {
+      labels: {
+        stepLabel: signatureLabels.stepLabel,
+        pageTitle: signatureLabels.pageTitle,
+        pageSubtitle: signatureLabels.pageSubtitle,
+        declarationTitle: signatureLabels.declarationTitle,
+        declarationPoint1: signatureLabels.declarationPoint1,
+        declarationPoint2: signatureLabels.declarationPoint2,
+        declarationPoint3: signatureLabels.declarationPoint3,
+        runningAccountAuthLabel: signatureLabels.runningAccountAuthLabel,
+        runningAccountAuthOptions: [
+          signatureLabels.runningAccountAuthOption30Days,
+          signatureLabels.runningAccountAuthOption60Days,
+          signatureLabels.runningAccountAuthOption90Days,
+        ],
+        contractNoteLabel: signatureLabels.contractNoteLabel,
+        contractNoteOptions: [signatureLabels.contractNoteOptionElectronic, signatureLabels.contractNoteOptionPhysical],
+        chooseSignatureTitle: signatureLabels.chooseSignatureTitle,
+        drawSignatureLink: signatureLabels.drawSignatureLink,
+        drawSignatureTitle: signatureLabels.drawSignatureTitle,
+        clearButton: signatureLabels.clearButton,
+        ctaButton: signatureLabels.ctaButton,
+      },
+    };
+  }
+
   private getNomineeScreenData(nominees: Nominee[] = []): { title: string; formComponents: any[]; avatars: any[]; ctaList: any[] } {
     const nomineeLabels = getLabels('nominee', 'en');
     const primaryNominee = nominees[0];
@@ -1917,33 +1945,7 @@ export class OnboardingService {
       return {
         success: true,
         message: 'Signature uploaded successfully',
-        data: (() => {
-          const signatureLabels = getLabels('signature', 'en');
-          return {
-            labels: {
-              stepLabel: signatureLabels.stepLabel,
-              pageTitle: signatureLabels.pageTitle,
-              pageSubtitle: signatureLabels.pageSubtitle,
-              declarationTitle: signatureLabels.declarationTitle,
-              declarationPoint1: signatureLabels.declarationPoint1,
-              declarationPoint2: signatureLabels.declarationPoint2,
-              declarationPoint3: signatureLabels.declarationPoint3,
-              runningAccountAuthLabel: signatureLabels.runningAccountAuthLabel,
-              runningAccountAuthOptions: [
-                signatureLabels.runningAccountAuthOption30Days,
-                signatureLabels.runningAccountAuthOption60Days,
-                signatureLabels.runningAccountAuthOption90Days,
-              ],
-              contractNoteLabel: signatureLabels.contractNoteLabel,
-              contractNoteOptions: [signatureLabels.contractNoteOptionElectronic, signatureLabels.contractNoteOptionPhysical],
-              chooseSignatureTitle: signatureLabels.chooseSignatureTitle,
-              drawSignatureLink: signatureLabels.drawSignatureLink,
-              drawSignatureTitle: signatureLabels.drawSignatureTitle,
-              clearButton: signatureLabels.clearButton,
-              ctaButton: signatureLabels.ctaButton,
-            },
-          };
-        })(),
+        data: this.getSignatureLabelsData(),
         user: {
           id: updatedApplication!.id,
           phone: updatedApplication!.phone,
@@ -2011,6 +2013,7 @@ export class OnboardingService {
     message: string;
     nominees?: any[];
     user?: any;
+    data?: { labels: SignatureLabelsDTO };
   }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
@@ -2133,6 +2136,7 @@ export class OnboardingService {
         success: true,
         message: 'Nominee added successfully',
         nominees,
+        data: this.getSignatureLabelsData(),
         user: {
           id: updatedApplication.id,
           phone: updatedApplication.phone,
