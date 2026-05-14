@@ -35,9 +35,12 @@ COPY packages/*/package*.json ./packages/
 
 COPY .npmrc ./
 # Alpine is musl-based; the lockfile (generated on macOS) omits Linux
-# platform-specific Nx binaries, so install the musl one explicitly.
+# platform-specific Nx binaries, so skip scripts on the main install
+# (avoids the NX post-install native-binary check failing), then
+# explicitly install the musl binary so NX can find it at runtime.
 # See https://github.com/npm/cli/issues/4828
-RUN npm install
+RUN npm install --ignore-scripts && \
+    npm install @nx/nx-linux-x64-musl@16.10.0 --no-save --ignore-scripts
 ADD . ./
 
 # Build jwt-utils (and any other shared packages) before the service
