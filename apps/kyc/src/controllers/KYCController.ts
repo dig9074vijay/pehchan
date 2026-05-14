@@ -1,10 +1,12 @@
 import { KYCService } from '../services/KYCService';
-import { Get, JsonController, Post, Body, HttpCode, UseBefore } from 'routing-controllers';
+import { ApplicationService } from '../services/ApplicationService';
+import { Get, JsonController, Post, Body, HttpCode, UseBefore, HeaderParam } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 import { Inject, Service } from 'typedi';
 import { RateLimitError } from '../classes/RateLimitError';
 import { AuthMiddleware } from '../middlewares/AuthMiddleware';
 import { CurrentUser, UserPayload } from '../decorators/CurrentUser';
+import { getStepUiConfig } from '../utils/stepUiConfig';
 import {
   LoginCredentials,
   OTPVerificationRequest,
@@ -19,6 +21,9 @@ import {
 export class KYCController {
   @Inject()
   private kycService!: KYCService;
+
+  @Inject()
+  private applicationService!: ApplicationService;
 
   @Get('/health')
   @OpenAPI({
@@ -132,6 +137,41 @@ export class KYCController {
       const result = await this.kycService.verifyMobileOTP(body.phone, body.otp);
 
       return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  @Post('/users/kyc-status')
+  @HttpCode(200)
+  @OpenAPI({
+    summary: 'Get or create application',
+    description:
+      'Returns existing application for the phone number decoded from the base64 id-token header, or creates a new one if none exists',
+    tags: ['Application'],
+    security: [],
+  })
+  public async getOrCreateApplication(@HeaderParam('id-token') idToken: string): Promise<any> {
+    try {
+      if (!idToken) {
+        return { success: false, message: 'id-token header is required' };
+      }
+
+      let phone: string;
+      try {
+        phone = Buffer.from(idToken, 'base64').toString('utf-8').trim();
+      } catch {
+        return { success: false, message: 'Invalid id-token: could not decode' };
+      }
+
+      if (!phone) {
+        return { success: false, message: 'id-token decoded to an empty value' };
+      }
+
+      const application = await this.applicationService.getOrCreateApplication(phone);
+      const nextStep = application.nextStep ?? application.currentStep;
+      const data = getStepUiConfig(nextStep);
+      return { success: true, user: application, data };
     } catch (error) {
       throw error;
     }
