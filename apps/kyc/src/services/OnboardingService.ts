@@ -55,6 +55,7 @@ import { PanVerifyClientFactory } from '../client/factories/PanUtilityClientFact
 import { BankUtilityClientFactory } from '../client/factories/BankUtilityClientFactory';
 import { FetchAddressClientFactory } from '../client/factories/FetchAddressClientFactory';
 import type { AadhaarAddressDetails } from '../types/fetchAddress.types';
+import { OAuth2Client } from 'google-auth-library';
 import type { CKycDownloadData } from '../types/ckyc.types';
 import { CKycError } from '../classes/CKycError';
 import { KraError } from '../classes/KraError';
@@ -281,6 +282,92 @@ export class OnboardingService {
         success: false,
         message: 'Failed to verify email OTP',
       };
+    }
+  }
+
+  /**
+   * Add and verify email via Google SSO ID token.
+   * Skips OTP — Google has already verified the email.
+   */
+  async addEmailViaGoogleSSO(applicationId: string, idToken: string): Promise<UserResponse | ErrorResponse> {
+    try {
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return { success: false, message: 'Application not found' };
+      }
+
+      // Verify the Google ID token and extract the email
+      const clientId = process.env.GOOGLE_CLIENT_ID;
+      if (!clientId) {
+        return { success: false, message: 'Google SSO is not configured' };
+      }
+
+      const googleClient = new OAuth2Client(clientId);
+      let email: string;
+      let emailVerified: boolean;
+
+      try {
+        const ticket = await googleClient.verifyIdToken({
+          idToken,
+          audience: clientId,
+        });
+        const payload = ticket.getPayload();
+        if (!payload || !payload.email) {
+          return { success: false, message: 'Google token did not contain an email' };
+        }
+        email = payload.email.toLowerCase().trim();
+        emailVerified = payload.email_verified === true;
+      } catch {
+        return { success: false, message: 'Invalid or expired Google ID token' };
+      }
+
+      if (!emailVerified) {
+        return { success: false, message: 'Google account email is not verified' };
+      }
+
+      if (!isEmailDomainAllowed(email)) {
+        return { success: false, message: 'Temporary email domains are not allowed' };
+      }
+
+      // Ensure email is not already taken by another application
+      const existing = await this.applicationService.getApplicationByEmail(email);
+      if (existing && existing.id !== application.id && existing.isEmailVerified) {
+        return { success: false, message: 'Email is already in use' };
+      }
+
+      const updatedApplication = await this.applicationService.updateApplication(application.id, {
+        email,
+        isEmailVerified: true,
+        currentStep: ONBOARDING_STEP.EMAIL_VERIFICATION,
+        nextStep: ONBOARDING_STEP.PAN_VERIFICATION,
+      });
+
+      if (!updatedApplication) {
+        return { success: false, message: 'Failed to update application' };
+      }
+
+      await this.redis.setWithExpiry(
+        `application:${updatedApplication.id}`,
+        JSON.stringify(updatedApplication),
+        604800 // 7 days
+      );
+
+      return {
+        success: true,
+        message: 'Email verified successfully via Google SSO',
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          isEmailVerified: updatedApplication.isEmailVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+        },
+      };
+    } catch (error) {
+      console.error('Google SSO email error:', error);
+      return { success: false, message: 'Failed to verify email via Google SSO' };
     }
   }
 

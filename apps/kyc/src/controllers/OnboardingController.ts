@@ -12,6 +12,7 @@ import {
   WorkflowVerificationRequest,
   EmailRequest,
   EmailVerificationRequest,
+  GoogleSSOEmailRequest,
   UserResponse,
   DataResponse,
   ErrorResponse,
@@ -62,6 +63,22 @@ export class OnboardingController {
     @Body() body: EmailVerificationRequest
   ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.verifyEmailOTP(user.applicationId!, body.email, body.otp);
+  }
+
+  @Post('/add-email/google')
+  @HttpCode(200)
+  @OpenAPI({
+    summary: 'Add and verify email via Google SSO',
+    description: 'Verifies a Google ID token, extracts the email, and marks it as verified on the application — skipping OTP entirely',
+    tags: ['Email Verification'],
+  })
+  @ResponseSchema(UserResponse, { description: 'Email verified via Google SSO successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid Google ID token' })
+  public async addEmailViaGoogleSSO(
+    @CurrentUser() user: UserPayload,
+    @Body() body: GoogleSSOEmailRequest
+  ): Promise<UserResponse | ErrorResponse> {
+    return await this.onboardingService.addEmailViaGoogleSSO(user.applicationId!, body.idToken);
   }
 
   @Post('/pan-number')

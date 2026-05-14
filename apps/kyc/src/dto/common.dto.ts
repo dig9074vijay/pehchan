@@ -40,6 +40,12 @@ export class EmailVerificationRequest {
   otp!: string;
 }
 
+export class GoogleSSOEmailRequest {
+  @IsString()
+  @IsNotEmpty()
+  idToken!: string;
+}
+
 /**
  * PAN Verification DTOs
  */
