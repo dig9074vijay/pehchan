@@ -21,7 +21,7 @@ import {
   validateDocumentNumber,
 } from '../utils/kycHelpers';
 import { getLabels } from '../utils/getLabels';
-import { PersonalDetailsLabelsDTO, NomineeLabelsDTO, SignatureLabelsDTO } from '../constants/UIStrings';
+import { PersonalDetailsLabelsDTO, SignatureLabelsDTO } from '../constants/UIStrings';
 import {
   OnboardingStep,
   Workflow,
@@ -50,6 +50,7 @@ import { NotificationClient } from '../client/NotificationClient';
 import { OTPClient } from '../client/OTPClient';
 import { OTP_CHANNELS, ONBOARDING_STEP, PAN_VERIFICATION_MODE } from '../constants/AppConstants';
 import { CKycClientFactory } from '../client/factories/CKycClientFactory';
+import { getStepUiConfig } from '../utils/stepUiConfig';
 import { KraClientFactory } from '../client/factories/KraClientFactory';
 import { PanVerifyClientFactory } from '../client/factories/PanUtilityClientFactory';
 import { BankUtilityClientFactory } from '../client/factories/BankUtilityClientFactory';
@@ -1107,7 +1108,17 @@ export class OnboardingService {
           createdAt: updatedApplication.createdAt,
           updatedAt: updatedApplication.updatedAt,
         },
-        data: this.getNomineeScreenData(),
+        data: (() => {
+          const nomineeConfig = getStepUiConfig(ONBOARDING_STEP.NOMINEE);
+          return nomineeConfig?.addNomineeScreen
+            ? {
+                title: nomineeConfig.pageTitle,
+                formComponents: nomineeConfig.addNomineeScreen.formComponents,
+                avatars: [],
+                ctaList: nomineeConfig.addNomineeScreen.ctaList,
+              }
+            : undefined;
+        })(),
       };
     } catch (error) {
       console.error('[OnboardingService] Update personal details error:', error);
@@ -1205,303 +1216,6 @@ export class OnboardingService {
         clearButton: signatureLabels.clearButton,
         ctaButton: signatureLabels.ctaButton,
       },
-    };
-  }
-
-  private getNomineeScreenData(nominees: Nominee[] = []): { title: string; formComponents: any[]; avatars: any[]; ctaList: any[] } {
-    const nomineeLabels = getLabels('nominee', 'en');
-    const primaryNominee = nominees[0];
-    const selectedRelation = primaryNominee?.relation?.toLowerCase();
-    const selectedTitle = primaryNominee?.title;
-    const selectedDocumentType = primaryNominee?.documentType;
-
-    const dropdownList = (values: string[], selectedValue?: string, caseInsensitive = false) =>
-      values.map((value, idx) => {
-        const isSelected = caseInsensitive ? selectedValue?.toLowerCase() === value.toLowerCase() : selectedValue === value;
-        return {
-          childField: [],
-          isSelected: Boolean(isSelected),
-          value: String(idx + 1),
-          text: value,
-        };
-      });
-
-    return {
-      title: nomineeLabels.pageTitle,
-      formComponents: [
-        {
-          fieldType: 11,
-          identifier: 'nomineeNameRow',
-          iconUrl: null,
-          fieldAttributes: {
-            defaultValue: '',
-            placeholder: '',
-            title: '',
-            deeplink: '',
-            horizontalComponents: [
-              {
-                fieldType: 8,
-                identifier: 'title',
-                iconUrl: null,
-                fieldAttributes: {
-                  isLocked: false,
-                  defaultValue: selectedTitle || '',
-                  placeholder: 'Select title',
-                  title: 'Title',
-                  deeplink: '',
-                  dropdownList: dropdownList(Object.values(NomineeTitle), selectedTitle),
-                },
-                isMandatory: true,
-              },
-              {
-                fieldType: 1,
-                identifier: 'firstName',
-                iconUrl: null,
-                fieldAttributes: {
-                  isLocked: false,
-                  defaultValue: primaryNominee?.firstName || '',
-                  placeholder: nomineeLabels.nomineeNamePlaceholder,
-                  title: nomineeLabels.nomineeNameLabel,
-                  deeplink: '',
-                },
-                isMandatory: true,
-              },
-              {
-                fieldType: 1,
-                identifier: 'lastName',
-                iconUrl: null,
-                fieldAttributes: {
-                  isLocked: false,
-                  defaultValue: primaryNominee?.lastName || '',
-                  placeholder: nomineeLabels.nomineeNamePlaceholder,
-                  title: 'Last Name',
-                  deeplink: '',
-                },
-                isMandatory: true,
-              },
-            ],
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 7,
-          identifier: 'dateOfBirth',
-          iconUrl: null,
-          fieldAttributes: {
-            isLocked: false,
-            defaultValue: primaryNominee?.dateOfBirth || '',
-            placeholder: 'Select',
-            title: 'Date of birth',
-            deeplink: '',
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 8,
-          identifier: 'relation',
-          iconUrl: null,
-          fieldAttributes: {
-            isLocked: false,
-            defaultValue: primaryNominee?.relation || '',
-            placeholder: nomineeLabels.relationshipPlaceholder,
-            title: nomineeLabels.relationshipLabel,
-            deeplink: '',
-            dropdownList: dropdownList(Object.values(NomineeRelation), selectedRelation, true),
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 1,
-          identifier: 'phone',
-          iconUrl: null,
-          fieldAttributes: {
-            isLocked: false,
-            defaultValue: primaryNominee?.phone || '',
-            placeholder: nomineeLabels.mobileNumberPlaceholder,
-            title: nomineeLabels.mobileNumberLabel,
-            deeplink: '',
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 1,
-          identifier: 'email',
-          iconUrl: null,
-          fieldAttributes: {
-            isLocked: false,
-            defaultValue: primaryNominee?.email || '',
-            placeholder: nomineeLabels.emailAddressPlaceholder,
-            title: nomineeLabels.emailAddressLabel,
-            deeplink: '',
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 1,
-          identifier: 'line1',
-          iconUrl: null,
-          fieldAttributes: {
-            isLocked: false,
-            defaultValue: primaryNominee?.line1 || '',
-            placeholder: nomineeLabels.addressLine1Placeholder,
-            title: nomineeLabels.addressLine1Label,
-            deeplink: '',
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 1,
-          identifier: 'line2',
-          iconUrl: null,
-          fieldAttributes: {
-            isLocked: false,
-            defaultValue: primaryNominee?.line2 || '',
-            placeholder: nomineeLabels.addressLine2Placeholder,
-            title: nomineeLabels.addressLine2Label,
-            deeplink: '',
-          },
-          isMandatory: false,
-        },
-        {
-          fieldType: 11,
-          identifier: 'locationRow',
-          iconUrl: null,
-          fieldAttributes: {
-            defaultValue: '',
-            placeholder: '',
-            title: '',
-            deeplink: '',
-            horizontalComponents: [
-              {
-                fieldType: 1,
-                identifier: 'pincode',
-                iconUrl: null,
-                fieldAttributes: {
-                  isLocked: false,
-                  defaultValue: primaryNominee?.pincode || '',
-                  placeholder: nomineeLabels.pincodePlaceholder,
-                  title: nomineeLabels.pincodeLabel,
-                  deeplink: '',
-                },
-                isMandatory: true,
-              },
-              {
-                fieldType: 1,
-                identifier: 'city',
-                iconUrl: null,
-                fieldAttributes: {
-                  isLocked: false,
-                  defaultValue: primaryNominee?.city || '',
-                  placeholder: 'Enter city',
-                  title: 'City',
-                  deeplink: '',
-                },
-                isMandatory: true,
-              },
-            ],
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 11,
-          identifier: 'stateCountryRow',
-          iconUrl: null,
-          fieldAttributes: {
-            defaultValue: '',
-            placeholder: '',
-            title: '',
-            deeplink: '',
-            horizontalComponents: [
-              {
-                fieldType: 1,
-                identifier: 'state',
-                iconUrl: null,
-                fieldAttributes: {
-                  isLocked: false,
-                  defaultValue: primaryNominee?.state || '',
-                  placeholder: 'Enter state',
-                  title: 'State',
-                  deeplink: '',
-                },
-                isMandatory: true,
-              },
-              {
-                fieldType: 2,
-                identifier: 'country',
-                iconUrl: null,
-                fieldAttributes: {
-                  isLocked: true,
-                  defaultValue: primaryNominee?.country || 'India',
-                  placeholder: 'Select country',
-                  title: 'Country',
-                  deeplink: '',
-                  identifierType: 1,
-                  defaultId: 101,
-                },
-                isMandatory: false,
-              },
-            ],
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 1,
-          identifier: 'sharePercentage',
-          iconUrl: null,
-          fieldAttributes: {
-            isLocked: false,
-            defaultValue: primaryNominee?.sharePercentage != null ? String(primaryNominee.sharePercentage) : '',
-            placeholder: nomineeLabels.sharePercentagePlaceholder,
-            title: nomineeLabels.sharePercentageLabel,
-            deeplink: '',
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 8,
-          identifier: 'documentType',
-          iconUrl: null,
-          fieldAttributes: {
-            isLocked: false,
-            defaultValue: primaryNominee?.documentType || '',
-            placeholder: nomineeLabels.documentTypePlaceholder,
-            title: nomineeLabels.documentTypeLabel,
-            deeplink: '',
-            dropdownList: dropdownList(['PAN', 'Driving License', 'Aadhaar', 'Passport'], selectedDocumentType),
-          },
-          isMandatory: true,
-        },
-        {
-          fieldType: 1,
-          identifier: 'documentNumber',
-          iconUrl: null,
-          fieldAttributes: {
-            isLocked: false,
-            defaultValue: primaryNominee?.documentNumber || '',
-            placeholder: nomineeLabels.documentNumberPlaceholder,
-            title: nomineeLabels.documentNumberLabel,
-            deeplink: '',
-          },
-          isMandatory: true,
-        },
-      ],
-      avatars: [],
-      ctaList: [
-        {
-          title: nomineeLabels.ctaAddAnotherNominee,
-          eventTitle: null,
-          type: 2,
-          isPrimary: false,
-          winzoButtonType: 1,
-        },
-        {
-          title: nomineeLabels.ctaSaveAndContinue,
-          eventTitle: null,
-          type: 1,
-          isPrimary: true,
-          winzoButtonType: 2,
-        },
-      ],
     };
   }
 
@@ -2291,9 +2005,7 @@ export class OnboardingService {
   /**
    * Skip Nominee
    */
-  async skipNominee(
-    applicationId: string
-  ): Promise<{ success: boolean; message: string; user?: any; data?: { labels: NomineeLabelsDTO } }> {
+  async skipNominee(applicationId: string): Promise<{ success: boolean; message: string; user?: any; data?: any }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -2322,46 +2034,7 @@ export class OnboardingService {
               nextStep: updatedApplication.nextStep,
             }
           : undefined,
-        data: (() => {
-          const nomineeLabels = getLabels('nominee', 'en');
-          return {
-            labels: {
-              stepLabel: nomineeLabels.stepLabel,
-              pageTitle: nomineeLabels.pageTitle,
-              optionAddNomineeTitle: nomineeLabels.optionAddNomineeTitle,
-              optionAddNomineeBadge: nomineeLabels.optionAddNomineeBadge,
-              optionAddNomineeDescription: nomineeLabels.optionAddNomineeDescription,
-              optionSkipTitle: nomineeLabels.optionSkipTitle,
-              optionSkipDescription: nomineeLabels.optionSkipDescription,
-              ctaContinue: nomineeLabels.ctaContinue,
-              nomineeCardHeaderPrefix: nomineeLabels.nomineeCardHeaderPrefix,
-              nomineeNameLabel: nomineeLabels.nomineeNameLabel,
-              nomineeNamePlaceholder: nomineeLabels.nomineeNamePlaceholder,
-              relationshipLabel: nomineeLabels.relationshipLabel,
-              relationshipPlaceholder: nomineeLabels.relationshipPlaceholder,
-              mobileNumberLabel: nomineeLabels.mobileNumberLabel,
-              mobileNumberPlaceholder: nomineeLabels.mobileNumberPlaceholder,
-              emailAddressLabel: nomineeLabels.emailAddressLabel,
-              emailAddressPlaceholder: nomineeLabels.emailAddressPlaceholder,
-              addressLine1Label: nomineeLabels.addressLine1Label,
-              addressLine1Placeholder: nomineeLabels.addressLine1Placeholder,
-              addressLine2Label: nomineeLabels.addressLine2Label,
-              addressLine2Placeholder: nomineeLabels.addressLine2Placeholder,
-              pincodeLabel: nomineeLabels.pincodeLabel,
-              pincodePlaceholder: nomineeLabels.pincodePlaceholder,
-              sharePercentageLabel: nomineeLabels.sharePercentageLabel,
-              sharePercentagePlaceholder: nomineeLabels.sharePercentagePlaceholder,
-              sharePercentageSuffix: nomineeLabels.sharePercentageSuffix,
-              documentTypeLabel: nomineeLabels.documentTypeLabel,
-              documentTypePlaceholder: nomineeLabels.documentTypePlaceholder,
-              documentNumberLabel: nomineeLabels.documentNumberLabel,
-              documentNumberPlaceholder: nomineeLabels.documentNumberPlaceholder,
-              ctaAddAnotherNominee: nomineeLabels.ctaAddAnotherNominee,
-              ctaSaveAndContinue: nomineeLabels.ctaSaveAndContinue,
-              ctaSkipNominees: nomineeLabels.ctaSkipNominees,
-            },
-          };
-        })(),
+        data: getStepUiConfig(ONBOARDING_STEP.NOMINEE),
       };
     } catch (error) {
       console.error('[OnboardingService] Skip nominee error:', error);

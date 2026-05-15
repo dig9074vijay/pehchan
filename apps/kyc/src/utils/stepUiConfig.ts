@@ -1,9 +1,51 @@
 import { ONBOARDING_STEP } from '../constants/AppConstants';
 
+export interface FormFieldAttributes {
+  isLocked?: boolean;
+  defaultValue: string;
+  placeholder: string;
+  title: string;
+  deeplink: string;
+  dropdownList?: { childField: any[]; isSelected: boolean; value: string; text: string }[];
+  identifierType?: number;
+  defaultId?: number;
+  horizontalComponents?: FormField[];
+}
+
+export interface FormField {
+  fieldType: number;
+  identifier: string;
+  iconUrl: string | null;
+  fieldAttributes: FormFieldAttributes;
+  isMandatory: boolean;
+}
+
+export interface CtaButton {
+  title: string;
+  eventTitle: string | null;
+  type: number;
+  isPrimary: boolean;
+  winzoButtonType: number;
+}
+
 export interface StepUiConfig {
   pageTitle: string;
   pageDescription: string;
   pageIconUrl?: string;
+  stepLabel?: string;
+  selectionScreen?: {
+    optionAddNomineeTitle: string;
+    optionAddNomineeBadge?: string;
+    optionAddNomineeDescription?: string;
+    optionSkipTitle: string;
+    optionSkipDescription?: string;
+    cta: { text: string; type: number };
+  };
+  addNomineeScreen?: {
+    nomineeCardHeaderPrefix: string;
+    formComponents: FormField[];
+    ctaList: CtaButton[];
+  };
   sso?: {
     iconUrl: string;
     buttonTitle: string;
@@ -172,15 +214,206 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.NOMINEE]: {
-    pageTitle: 'Add nominee',
+    pageTitle: 'Add Nominees for your Investments',
     pageDescription: 'Add a nominee for your trading account',
     pageIconUrl: 'https://picsum.photos/200/300',
-    manual: {
-      iconUrl: 'https://picsum.photos/20/20',
-      cta: {
-        text: 'ADD NOMINEE',
-        type: 0,
-      },
+    stepLabel: '3. PROFILE DETAILS',
+    selectionScreen: {
+      optionAddNomineeTitle: 'Add Nominee',
+      optionAddNomineeBadge: 'Recommended',
+      optionAddNomineeDescription: 'Nominee details are required to designate a beneficiary for your account in case of unforeseen events.',
+      optionSkipTitle: "I don't want to add nominees now",
+      optionSkipDescription: 'Do it later from the profile settings',
+      cta: { text: 'CONTINUE', type: 0 },
+    },
+    addNomineeScreen: {
+      nomineeCardHeaderPrefix: 'NOMINEE #',
+      formComponents: [
+        {
+          fieldType: 1,
+          identifier: 'nomineeName',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter nominee name',
+            title: 'Nominee Name',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'relationship',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter your relationship with nominee',
+            title: 'Relationship',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'mobileNumber',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter Mobile Number',
+            title: 'Mobile Number',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'emailAddress',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter email address',
+            title: 'Email Address',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'addressLine1',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter address line 1',
+            title: 'Address line 1',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'addressLine2',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter address line 2 (Optional)',
+            title: 'Address line 2',
+            deeplink: '',
+          },
+          isMandatory: false,
+        },
+        {
+          // Pincode + Share Percentage — side by side (fieldType 11)
+          fieldType: 11,
+          identifier: 'pincodeShareRow',
+          iconUrl: null,
+          fieldAttributes: {
+            defaultValue: '',
+            placeholder: '',
+            title: '',
+            deeplink: '',
+            horizontalComponents: [
+              {
+                fieldType: 1,
+                identifier: 'pincode',
+                iconUrl: null,
+                fieldAttributes: {
+                  isLocked: false,
+                  defaultValue: '',
+                  placeholder: 'Enter pincode',
+                  title: 'Pincode',
+                  deeplink: '',
+                },
+                isMandatory: false,
+              },
+              {
+                fieldType: 1,
+                identifier: 'sharePercentage',
+                iconUrl: null,
+                fieldAttributes: {
+                  isLocked: false,
+                  defaultValue: '',
+                  placeholder: 'eg: 50%',
+                  title: 'Share Percentage',
+                  deeplink: '',
+                },
+                isMandatory: false,
+              },
+            ],
+          },
+          isMandatory: false,
+        },
+        {
+          // Document Type (dropdown) + Document Number — side by side (fieldType 11)
+          fieldType: 11,
+          identifier: 'documentRow',
+          iconUrl: null,
+          fieldAttributes: {
+            defaultValue: '',
+            placeholder: '',
+            title: '',
+            deeplink: '',
+            horizontalComponents: [
+              {
+                fieldType: 8,
+                identifier: 'documentType',
+                iconUrl: null,
+                fieldAttributes: {
+                  isLocked: false,
+                  defaultValue: '',
+                  placeholder: 'Select type',
+                  title: 'Document Type',
+                  deeplink: '',
+                  dropdownList: [],
+                },
+                isMandatory: false,
+              },
+              {
+                fieldType: 1,
+                identifier: 'documentNumber',
+                iconUrl: null,
+                fieldAttributes: {
+                  isLocked: false,
+                  defaultValue: '',
+                  placeholder: 'Enter Number',
+                  title: 'Document Number',
+                  deeplink: '',
+                },
+                isMandatory: false,
+              },
+            ],
+          },
+          isMandatory: false,
+        },
+      ],
+      ctaList: [
+        {
+          title: '+ ADD ANOTHER NOMINEE DETAILS',
+          eventTitle: null,
+          type: 2,
+          isPrimary: false,
+          winzoButtonType: 1,
+        },
+        {
+          title: 'SAVE & CONTINUE',
+          eventTitle: null,
+          type: 1,
+          isPrimary: true,
+          winzoButtonType: 2,
+        },
+        {
+          title: "I DON'T WANT TO ADD NOMINEES",
+          eventTitle: null,
+          type: 2,
+          isPrimary: false,
+          winzoButtonType: 1,
+        },
+      ],
     },
   },
 

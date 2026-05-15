@@ -93,51 +93,6 @@ export const UI_STRINGS: Record<SupportedLocale, SectionLabels> = {
       fandoWarningModalCtaReselect: 'RESELECT INCOME',
       fandoWarningModalCtaRemove: 'REMOVE F&O',
     },
-    nominee: {
-      // ── Page header ────────────────────────────────────────────────────────
-      stepLabel: '3. PROFILE DETAILS',
-      pageTitle: 'Add Nominees for your Investments',
-
-      // ── Selection screen ───────────────────────────────────────────────────
-      optionAddNomineeTitle: 'Add Nominee',
-      optionAddNomineeBadge: 'Recommended',
-      optionAddNomineeDescription: 'Nominee details are required to designate a beneficiary for your account in case of unforeseen events.',
-      optionSkipTitle: "I don't want to add nominees now",
-      optionSkipDescription: 'Do it later from the profile settings',
-      ctaContinue: 'CONTINUE',
-
-      // ── Form — section header ──────────────────────────────────────────────
-      // Client appends the nominee number: `${nomineeCardHeaderPrefix}${n}` → 'NOMINEE #1'
-      nomineeCardHeaderPrefix: 'NOMINEE #',
-
-      // ── Form — field labels & placeholders ────────────────────────────────
-      nomineeNameLabel: 'Nominee Name*',
-      nomineeNamePlaceholder: 'Enter nominee name',
-      relationshipLabel: 'Relationship*',
-      relationshipPlaceholder: 'Enter your relationship with nominee',
-      mobileNumberLabel: 'Mobile Number*',
-      mobileNumberPlaceholder: 'Enter Mobile Number',
-      emailAddressLabel: 'Email Address*',
-      emailAddressPlaceholder: 'Enter email address',
-      addressLine1Label: 'Address line 1*',
-      addressLine1Placeholder: 'Enter address line 1',
-      addressLine2Label: 'Address line 2',
-      addressLine2Placeholder: 'Enter address line 2 (Optional)',
-      pincodeLabel: 'Pincode',
-      pincodePlaceholder: 'Enter pincode',
-      sharePercentageLabel: 'Share Percentage',
-      sharePercentagePlaceholder: 'eg: 50%',
-      sharePercentageSuffix: '%',
-      documentTypeLabel: 'Document Type',
-      documentTypePlaceholder: 'Select type',
-      documentNumberLabel: 'Document Number',
-      documentNumberPlaceholder: 'Enter Number',
-
-      // ── Form actions ───────────────────────────────────────────────────────
-      ctaAddAnotherNominee: '+ ADD ANOTHER NOMINEE DETAILS',
-      ctaSaveAndContinue: 'SAVE & CONTINUE',
-      ctaSkipNominees: "I DON'T WANT TO ADD NOMINEES",
-    },
     signature: {
       // ── Page header ────────────────────────────────────────────────────────
       stepLabel: '3. PROFILE DETAILS',

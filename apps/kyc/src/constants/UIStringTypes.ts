@@ -80,47 +80,6 @@ export interface PersonalDetailsLabels {
   fandoWarningModalCtaRemove: string;
 }
 
-export interface NomineeLabels {
-  // Page header
-  stepLabel: string;
-  pageTitle: string;
-  // Selection screen
-  optionAddNomineeTitle: string;
-  optionAddNomineeBadge: string;
-  optionAddNomineeDescription: string;
-  optionSkipTitle: string;
-  optionSkipDescription: string;
-  ctaContinue: string;
-  // Form — section header (use with nominee number e.g. 'NOMINEE #1')
-  nomineeCardHeaderPrefix: string;
-  // Form — field labels
-  nomineeNameLabel: string;
-  nomineeNamePlaceholder: string;
-  relationshipLabel: string;
-  relationshipPlaceholder: string;
-  mobileNumberLabel: string;
-  mobileNumberPlaceholder: string;
-  emailAddressLabel: string;
-  emailAddressPlaceholder: string;
-  addressLine1Label: string;
-  addressLine1Placeholder: string;
-  addressLine2Label: string;
-  addressLine2Placeholder: string;
-  pincodeLabel: string;
-  pincodePlaceholder: string;
-  sharePercentageLabel: string;
-  sharePercentagePlaceholder: string;
-  sharePercentageSuffix: string;
-  documentTypeLabel: string;
-  documentTypePlaceholder: string;
-  documentNumberLabel: string;
-  documentNumberPlaceholder: string;
-  // Form actions
-  ctaAddAnotherNominee: string;
-  ctaSaveAndContinue: string;
-  ctaSkipNominees: string;
-}
-
 export interface SignatureLabels {
   // Page header
   stepLabel: string;
@@ -152,7 +111,6 @@ export interface SignatureLabels {
 // ── Section map — drives getLabels() return type inference ────────────────────
 export type SectionLabels = {
   personalDetails: PersonalDetailsLabels;
-  nominee: NomineeLabels;
   signature: SignatureLabels;
 };
 
@@ -201,9 +159,6 @@ export interface PersonalDetailsLabelsDTO {
   fandoWarningModalCtaReselect: string;
   fandoWarningModalCtaRemove: string;
 }
-
-/** NomineeLabels and its DTO shape are identical — no option groups to collapse. */
-export type NomineeLabelsDTO = NomineeLabels;
 
 /** DTO shape returned to clients — groups option sets as arrays instead of individual keys. */
 export interface SignatureLabelsDTO {
