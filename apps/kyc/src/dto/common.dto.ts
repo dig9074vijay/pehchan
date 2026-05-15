@@ -1,6 +1,5 @@
 import { IsString, IsNotEmpty, Length, IsEmail, IsOptional, IsBoolean, IsNumber, IsObject, ValidateNested, IsDate } from 'class-validator';
 import { Type } from 'class-transformer';
-import type { PersonalDetailsLabelsDTO } from '../constants/UIStrings';
 
 /**
  * Authentication DTOs
@@ -382,7 +381,7 @@ export class RPDCreateData {
 
   @IsOptional()
   @IsObject()
-  labels?: PersonalDetailsLabelsDTO;
+  labels?: Record<string, any>;
 }
 
 export class RPDCreateResponse {
@@ -408,7 +407,7 @@ export class RPDStatusData {
 
   @IsOptional()
   @IsObject()
-  labels?: PersonalDetailsLabelsDTO;
+  labels?: Record<string, any>;
 }
 
 export class RPDStatusResponse {

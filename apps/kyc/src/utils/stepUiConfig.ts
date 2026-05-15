@@ -33,6 +33,7 @@ export interface StepUiConfig {
   pageDescription: string;
   pageIconUrl?: string;
   stepLabel?: string;
+  [key: string]: any;
   selectionScreen?: {
     optionAddNomineeTitle: string;
     optionAddNomineeBadge?: string;
@@ -145,9 +146,11 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.PERSONAL_DETAILS]: {
-    pageTitle: 'Personal details',
+    pageTitle: 'Confirm your Profile',
     pageDescription: 'Please provide your personal details to proceed',
     pageIconUrl: 'https://picsum.photos/200/300',
+    stepLabel: '3. PROFILE DETAILS',
+    pageSubtitle: 'These details are collected as per official guidelines.',
     manual: {
       iconUrl: 'https://picsum.photos/20/20',
       cta: {
@@ -155,6 +158,36 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
         type: 0,
       },
     },
+    genderLabel: 'Select your gender',
+    genderOptions: ['Male', 'Female', 'Non Binary'],
+    genderError: 'Please select your gender to proceed',
+    fatherNameLabel: 'Father name (As per PAN Card)',
+    fatherNamePlaceholder: 'Enter Parent Name',
+    fatherNameError: "Please provide father's name",
+    occupationLabel: 'Which occupation describes you?',
+    occupationOptions: ['Business', 'Private Sector', 'Public Sector', 'Government Service', 'Professional', 'Others'],
+    occupationError: 'Please select occupation to proceed',
+    tradingExperienceLabel: 'What is your trading experience?',
+    tradingExperiencePlaceholder: 'Select trading experience',
+    tradingExperienceOptions: ['Below 1 year', '1-3 years', '3-5 years', 'Above 5 years'],
+    tradingExperienceError: 'Please select your trading experience',
+    incomeSegmentLabel: 'Your Annual Income',
+    incomeSegmentPlaceholder: 'Select income range',
+    incomeSegmentOptions: ['Less than ₹1 Lac', '1-5 Lac', '5-10 Lac', '1-25 Lac', '25 Lac-1 Cr', 'More than 1 Cr'],
+    incomeSegmentError: 'Please select your annual income',
+    segmentsLabel: 'Segment to activate',
+    segmentsOptions: ['Equity (NSE)', 'Equity (BSE)', 'F&O (NSE)', 'F&O (BSE)'],
+    segmentsError: 'Please select segment to proceed',
+    ctaConfirmAndProceed: 'CONFIRM & PROCEED',
+    termsPrefix: 'By continuing you confirm that the details and agree to the ',
+    termsLinkText: 'Standard Fees',
+    termsSuffix: ' and charges levied against your account.',
+    termsLinkKey: 'standard_fees',
+    fandoWarningModalTitle: 'Important Information Regarding Your Account',
+    fandoWarningModalBodyPrefix: 'Based on the annual income you selected (less than 1 lakh), ',
+    fandoWarningModalBodyHighlight: 'we might not be able to enable F&O segment',
+    fandoWarningModalCtaReselect: 'RESELECT INCOME',
+    fandoWarningModalCtaRemove: 'REMOVE F&O',
   },
 
   [ONBOARDING_STEP.BANK_DETAILS]: {
