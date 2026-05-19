@@ -60,14 +60,20 @@ export class KYCController {
       if (!idToken) {
         return { success: false, message: 'id-token header is required' };
       }
-
-      // Resolve phone number from id-token via the auth service
-      const userInfo = await this.authServiceClient.getUserByIdToken(idToken);
-      if (!userInfo) {
-        return { success: false, message: 'Invalid or expired id-token' };
+      // Decode the id-token injected by the auth middleware to extract userId
+      const tokenPayload = this.authServiceClient.decodeIdToken(idToken);
+      console.log(tokenPayload);
+      if (!tokenPayload) {
+        return { success: false, message: 'Invalid or malformed id-token' };
       }
 
-      const { application, isNew } = await this.applicationService.getOrCreateApplication('9455017625');
+      // Call auth service to get the user's phone number
+      const phone = await this.authServiceClient.getUserPhone(idToken);
+      if (!phone) {
+        return { success: false, message: 'Could not resolve phone number from auth service' };
+      }
+
+      const { application, isNew } = await this.applicationService.getOrCreateApplicationByUserId(tokenPayload.userId, phone);
       const nextStep = application.nextStep ?? application.currentStep;
       const data = getStepUiConfig(nextStep);
 

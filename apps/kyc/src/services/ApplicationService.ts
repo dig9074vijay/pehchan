@@ -50,13 +50,14 @@ export class ApplicationService {
     return { application, isNew };
   }
 
-  async getOrCreateApplicationByUserId(userId: string): Promise<{ application: Applications; isNew: boolean }> {
+  async getOrCreateApplicationByUserId(userId: string, phone: string): Promise<{ application: Applications; isNew: boolean }> {
     let application = await this.applicationRepository.findByUserId(userId);
     let isNew = false;
 
     if (!application) {
       application = await this.applicationRepository.create({
         userId,
+        phone,
         currentStep: 'email_verification',
         nextStep: 'email_verification',
       });

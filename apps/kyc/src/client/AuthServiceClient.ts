@@ -1,62 +1,79 @@
 import { Service } from 'typedi';
 
-export interface AuthServiceUserInfo {
-  UCC: string;
+/**
+ * Payload injected into the id-token header by the auth middleware.
+ * The auth service validates the request and forwards this decoded payload.
+ */
+export interface IdTokenPayload {
   userId: string;
-  norenToken: string;
 }
 
-/**
- * Client for the third-party auth service.
- * Resolves an id-token to the associated user's phone number.
- *
- * Production: replace the mock body with an actual HTTP call to the auth service,
- * e.g. GET {AUTH_SERVICE_URL}/internal/users/me  with Authorization: Bearer <idToken>
- */
+export interface AuthServiceUserResponse {
+  userId: string;
+  mobileNumber: string;
+}
+
+export interface AuthServiceUserInfo {
+  userId: string;
+  phone: string;
+}
+
 @Service()
 export class AuthServiceClient {
-  async getUserByIdToken(idToken: string): Promise<AuthServiceUserInfo | null> {
+  /**
+   * Decodes the id-token injected by the auth middleware.
+   * The middleware already validates the token, so we only need to parse the payload.
+   */
+  decodeIdToken(idToken: string): IdTokenPayload | null {
     try {
-      // ── MOCK ──────────────────────────────────────────────────────────────
-      // In production replace this block with a real HTTP call:
-      //
-      //   const baseUrl = process.env.AUTH_SERVICE_URL ?? 'http://localhost:4000';
-      //   const response = await fetch(`${baseUrl}/internal/users/me`, {
-      //     method: 'GET',
-      //     headers: {
-      //       Authorization: `Bearer ${idToken}`,
-      //       'Content-Type': 'application/json',
-      //     },
-      //   });
-      //   if (!response.ok) return null;
-      //   const body = await response.json();
-      //   return { phone: body.data.mobileNumber, userId: body.data.userId };
-      //
-      console.log(`[AuthServiceClient Mock] Resolving id-token: ${idToken.slice(0, 12)}...`);
-
-      // Simulate a small network delay
-      await new Promise((resolve) => setTimeout(resolve, 10));
-
-      // For dev/test: treat the id-token as a base64-encoded JSON payload
-      // e.g. btoa(JSON.stringify({ UCC: 'AB1234', userId: 'uuid-here', norenToken: 'tok' }))
+      // id-token is a base64-encoded JSON payload set by the auth middleware
       const decoded = Buffer.from(idToken, 'base64').toString('utf-8').trim();
-      let parsed: { UCC?: string; userId?: string; norenToken?: string };
-      try {
-        parsed = JSON.parse(decoded);
-      } catch {
-        console.warn('[AuthServiceClient Mock] Could not parse id-token payload as JSON');
+      const parsed = JSON.parse(decoded) as Partial<IdTokenPayload>;
+      if (!parsed.userId) {
         return null;
       }
-      if (!parsed.UCC || !parsed.userId || !parsed.norenToken) {
-        console.warn('[AuthServiceClient Mock] id-token payload missing required fields');
-        return null;
-      }
-
-      return { UCC: parsed.UCC, userId: parsed.userId, norenToken: parsed.norenToken };
-      // ── END MOCK ──────────────────────────────────────────────────────────
-    } catch (error) {
-      console.error('[AuthServiceClient] Error resolving id-token:', error);
+      return { userId: parsed.userId };
+    } catch {
       return null;
     }
+  }
+
+  /**
+   * Calls the auth service to retrieve the user's phone number.
+   * POST/GET {AUTH_SERVICE_BASE_URL}/auth/internal/user — id-token passed in header.
+   */
+  async getUserPhone(idToken: string): Promise<string | null> {
+    try {
+      if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'local') {
+        return process.env.MOCK_USER_PHONE ?? '9876543210';
+      }
+
+      const baseUrl = process.env.AUTH_SERVICE_BASE_URL;
+      if (!baseUrl) throw new Error('AUTH_SERVICE_BASE_URL is not set');
+
+      const response = await fetch(`${baseUrl}/auth/internal/user`, {
+        method: 'GET',
+        headers: { 'id-token': idToken },
+      });
+      if (!response.ok) return null;
+      const body = (await response.json()) as AuthServiceUserResponse;
+      return body.mobileNumber ?? null;
+    } catch (error) {
+      console.error('[AuthServiceClient] Error fetching user phone:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Convenience method: decodes the id-token and fetches the phone in one call.
+   */
+  async getUserByIdToken(idToken: string): Promise<AuthServiceUserInfo | null> {
+    const payload = this.decodeIdToken(idToken);
+    if (!payload) return null;
+
+    const phone = await this.getUserPhone(idToken);
+    if (!phone) return null;
+
+    return { ...payload, phone };
   }
 }
