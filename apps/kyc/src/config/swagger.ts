@@ -78,6 +78,10 @@ export function generateSwaggerSpec() {
       },
       tags: [
         {
+          name: 'Application',
+          description: 'Check user KYC status',
+        },
+        {
           name: 'Authentication',
           description: 'Login and OTP verification endpoints',
         },

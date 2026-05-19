@@ -22,6 +22,10 @@ export class ApplicationService {
     return await this.applicationRepository.findByPan(pan);
   }
 
+  async getApplicationByUserId(userId: string): Promise<Applications | null> {
+    return await this.applicationRepository.findByUserId(userId);
+  }
+
   async createApplication(data: Partial<Applications>): Promise<Applications> {
     return await this.applicationRepository.create(data);
   }
@@ -30,16 +34,36 @@ export class ApplicationService {
     return await this.applicationRepository.update(id, data);
   }
 
-  async getOrCreateApplication(phone: string): Promise<Applications> {
+  async getOrCreateApplication(phone: string): Promise<{ application: Applications; isNew: boolean }> {
     let application = await this.applicationRepository.findByPhone(phone);
+    let isNew = false;
 
     if (!application) {
       application = await this.applicationRepository.create({
         phone,
+        currentStep: 'email_verification',
+        nextStep: 'email_verification',
       });
+      isNew = true;
     }
 
-    return application;
+    return { application, isNew };
+  }
+
+  async getOrCreateApplicationByUserId(userId: string): Promise<{ application: Applications; isNew: boolean }> {
+    let application = await this.applicationRepository.findByUserId(userId);
+    let isNew = false;
+
+    if (!application) {
+      application = await this.applicationRepository.create({
+        userId,
+        currentStep: 'email_verification',
+        nextStep: 'email_verification',
+      });
+      isNew = true;
+    }
+
+    return { application, isNew };
   }
 
   async markStepComplete(id: string, currentStep: string, nextStep?: string): Promise<Applications | null> {

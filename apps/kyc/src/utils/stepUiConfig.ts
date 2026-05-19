@@ -1,22 +1,40 @@
 import { ONBOARDING_STEP } from '../constants/AppConstants';
 
 export interface StepUiConfig {
-  pageTitle: string;
-  pageDescription: string;
+  pageTitle?: string;
+  pageDescription?: string;
   pageIconUrl?: string;
   sso?: {
-    iconUrl: string;
-    buttonTitle: string;
-    loginSuccessToastText: string;
-  };
-  manual?: {
-    placeholderText?: string;
+    pageTitle?: string;
+    pageDescription?: string;
+    pageIconUrl?: string;
     iconUrl?: string;
     buttonTitle?: string;
+    loginSuccessToastText?: string;
+  };
+  manual?: {
+    pageTitle?: string;
+    pageDescription?: string;
+    placeholderText?: string;
+    iconUrl?: string;
+    ssoIconUrl?: string;
+    buttonTitle?: string;
     note?: string;
+    infoText?: string;
     cta?: {
       text: string;
       type: number;
+    };
+    otpVerification?: {
+      pageTitle?: string;
+      pageDescription?: string;
+      editIconUrl?: string;
+      resentOtpText?: string;
+      infoText?: string;
+      cta?: {
+        text: string;
+        type: number;
+      };
     };
   };
 }
@@ -38,22 +56,35 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.EMAIL_VERIFICATION]: {
-    pageTitle: 'Verify your email',
-    pageDescription: 'All communications related to your trading account will be sent to this email address',
-    pageIconUrl: 'https://picsum.photos/200/300',
     sso: {
+      pageTitle: 'Verify your email',
+      pageDescription: 'All communications related to your trading account will be sent to this email address',
+      pageIconUrl: 'https://picsum.photos/200/300',
       iconUrl: 'https://picsum.photos/20/20',
       buttonTitle: 'CONTINUE WITH GOOGLE',
       loginSuccessToastText: 'Log in Successful',
     },
     manual: {
+      pageTitle: 'Email Address',
+      pageDescription: 'All communications related to your trading account will be sent to this email address',
       placeholderText: 'Enter your email address',
-      iconUrl: 'https://picsum.photos/20/20',
+      ssoIconUrl: 'https://picsum.photos/20/20',
       buttonTitle: 'CONTINUE WITH GOOGLE',
-      note: "Note: Please check your SPAM folder in case you didn\'t receive the OTP in Inbox",
+      infoText: "Note: Please check your SPAM folder in case you didn\'t receive the OTP in Inbox",
       cta: {
         text: 'CONTINUE',
         type: 0,
+      },
+      otpVerification: {
+        pageTitle: 'Email OTP',
+        pageDescription: 'Enter the OTP sent to ${mail}',
+        editIconUrl: '',
+        resentOtpText: 'Having Trouble? Request new OTP in ${time}',
+        infoText: "Note: Please check your SPAM folder in case you didn\'t receive the OTP in Inbox",
+        cta: {
+          text: 'VERIFY OTP',
+          type: 0,
+        },
       },
     },
   },
