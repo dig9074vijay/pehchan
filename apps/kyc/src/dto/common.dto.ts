@@ -467,6 +467,10 @@ export class UserResponse {
   @ValidateNested()
   @Type(() => OTPVerifiedUser)
   user?: OTPVerifiedUser;
+
+  @IsOptional()
+  @IsObject()
+  data?: any;
 }
 
 // Standard response with data object

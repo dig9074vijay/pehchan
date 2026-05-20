@@ -4,6 +4,66 @@ export interface StepUiConfig {
   pageTitle?: string;
   pageDescription?: string;
   pageIconUrl?: string;
+  panConfirmation?: {
+    pageTitle?: string;
+    pageDescription?: string;
+    stepper?: { currentStep: number; totalSteps: number; progress: number };
+    panCard?: {
+      status?: string;
+      panNumber?: string;
+      subtitle?: string;
+      iconUrl?: string;
+      backgroundColor?: string;
+    };
+    details?: {
+      fullName?: { label: string; value: string };
+      dob?: { label: string; value: string };
+      aadhaarLinkStatus?: { label: string; value: string; status: string; iconUrl: string };
+    };
+    manualEntry?: {
+      text?: string;
+      actionText?: string;
+      action?: { type: string; route: string };
+    };
+    footer?: { infoText?: string };
+    cta?: {
+      text: string;
+      type: number;
+      action?: { type: string; endpoint: string; method: string };
+    };
+  };
+  manualPanEntry?: {
+    pageTitle?: string;
+    pageDescription?: string;
+    stepper?: { currentStep: number; totalSteps: number; progress: number };
+    form?: {
+      panNumber?: {
+        label: string;
+        placeholderText: string;
+        inputType: string;
+        maxLength: number;
+        regex: string;
+        mandatory: boolean;
+        errorText: string;
+      };
+      dob?: {
+        label: string;
+        placeholderText: string;
+        inputType: string;
+        format: string;
+        mandatory: boolean;
+        errorText: string;
+      };
+    };
+    consent?: { isChecked: boolean; text: string };
+    footer?: { infoText?: string };
+    cta?: {
+      text: string;
+      type: number;
+      disabled?: boolean;
+      action?: { type: string; endpoint: string; method: string };
+    };
+  };
   sso?: {
     pageTitle?: string;
     pageDescription?: string;
@@ -90,16 +150,69 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.PAN_VERIFICATION]: {
-    pageTitle: 'Verify your PAN',
-    pageDescription: 'Enter your PAN details to verify your identity',
-    pageIconUrl: 'https://picsum.photos/200/300',
-    manual: {
-      placeholderText: 'Enter your PAN number',
-      iconUrl: 'https://picsum.photos/20/20',
-      note: 'Note: Your PAN must be linked to your Aadhaar for successful verification',
+    panConfirmation: {
+      pageTitle: 'We found your PAN',
+      pageDescription: 'Fetched from your mobile number. Please confirm the details below.',
+      stepper: { currentStep: 1, totalSteps: 3, progress: 0.35 },
+      panCard: {
+        status: 'verified',
+        panNumber: 'ABCDE1234F',
+        subtitle: 'Linked to your mobile number',
+        iconUrl: 'https://cdn.example.com/icons/pan-verified.png',
+        backgroundColor: '#DFF3E8',
+      },
+      details: {
+        fullName: { label: 'Name as per PAN', value: 'Rahul Sharma' },
+        dob: { label: 'Date of birth', value: '14 Mar 1988' },
+        aadhaarLinkStatus: {
+          label: 'Aadhaar-Pan Link',
+          value: 'Verified',
+          status: 'success',
+          iconUrl: 'https://cdn.example.com/icons/check-green.png',
+        },
+      },
+      manualEntry: {
+        text: 'Not your details?',
+        actionText: 'Enter PAN manually',
+        action: { type: 'navigate', route: 'manual_pan_entry' },
+      },
+      footer: { infoText: 'Verified via NSDL - Data is encrypted' },
       cta: {
-        text: 'VERIFY PAN',
+        text: 'CONFIRM & CONTINUE',
         type: 0,
+        action: { type: 'api', endpoint: '/kyc/pan/confirm', method: 'POST' },
+      },
+    },
+    manualPanEntry: {
+      pageTitle: 'PAN Details',
+      pageDescription: 'Please enter PAN Number and DOB',
+      stepper: { currentStep: 1, totalSteps: 3, progress: 0.35 },
+      form: {
+        panNumber: {
+          label: 'PAN Number',
+          placeholderText: 'Enter 10 Digit PAN Number',
+          inputType: 'text',
+          maxLength: 10,
+          regex: '^[A-Z]{5}[0-9]{4}[A-Z]{1}$',
+          mandatory: true,
+          errorText: 'Please enter a valid PAN number',
+        },
+        dob: {
+          label: 'Date of Birth',
+          placeholderText: 'Date of Birth (in DD/MM/YYYY)',
+          inputType: 'date',
+          format: 'DD/MM/YYYY',
+          mandatory: true,
+          errorText: 'Please enter a valid DOB',
+        },
+      },
+      consent: { isChecked: true, text: 'I agree to download my CKYC document from CERSAI.' },
+      footer: { infoText: 'Your PAN details are securely verified and encrypted.' },
+      cta: {
+        text: 'VERIFY',
+        type: 0,
+        disabled: true,
+        action: { type: 'api', endpoint: '/kyc/pan/verify', method: 'POST' },
       },
     },
   },

@@ -52,8 +52,10 @@ import { KraClientFactory } from '../client/factories/KraClientFactory';
 import { PanVerifyClientFactory } from '../client/factories/PanUtilityClientFactory';
 import { BankUtilityClientFactory } from '../client/factories/BankUtilityClientFactory';
 import { FetchAddressClientFactory } from '../client/factories/FetchAddressClientFactory';
+import { HyperVergePanUtilityClient } from '../client/HyperVerge/HyperVergePanUtilityClient';
 import type { AadhaarAddressDetails } from '../types/fetchAddress.types';
 import { OAuth2Client } from 'google-auth-library';
+import { getStepUiConfig } from '../utils/stepUiConfig';
 import type { CKycDownloadData } from '../types/ckyc.types';
 import { CKycError } from '../classes/CKycError';
 import { KraError } from '../classes/KraError';
@@ -260,17 +262,26 @@ export class OnboardingService {
       // Clean up OTP request data
       await this.redis.del(`otp_request:${email}`);
 
+      // Prefetch PAN before responding so the PAN step data reflects the fetched value
+      await this.tryPreFillPAN(updatedApplication.id, updatedApplication.phone, updatedApplication.name ?? 'Digvijay Srivastava');
+
+      // Re-fetch to pick up the pan/dob written by tryPreFillPAN
+      const freshApplication = (await this.applicationService.getApplicationById(updatedApplication.id)) ?? updatedApplication;
+
+      const panStepData = this.buildPanStepData(freshApplication);
+
       return {
         success: true,
         message: 'Email verified successfully',
+        data: panStepData,
         user: {
-          id: updatedApplication.id,
-          phone: updatedApplication.phone,
-          email: updatedApplication.email,
-          currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
-          isEmailVerified: updatedApplication.isEmailVerified,
-          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+          id: freshApplication.id,
+          phone: freshApplication.phone,
+          email: freshApplication.email,
+          currentStep: freshApplication.currentStep,
+          nextStep: freshApplication.nextStep,
+          isEmailVerified: freshApplication.isEmailVerified,
+          isApplicationCompleted: freshApplication.isApplicationCompleted,
         },
       };
     } catch (error) {
@@ -350,23 +361,96 @@ export class OnboardingService {
         604800 // 7 days
       );
 
+      // Prefetch PAN before responding so the PAN step data reflects the fetched value
+      await this.tryPreFillPAN(updatedApplication.id, updatedApplication.phone, updatedApplication.name ?? 'User');
+
+      // Re-fetch to pick up the pan/dob written by tryPreFillPAN
+      const freshApplication = (await this.applicationService.getApplicationById(updatedApplication.id)) ?? updatedApplication;
+
+      const panStepData = this.buildPanStepData(freshApplication);
+
       return {
         success: true,
         message: 'Email verified successfully via Google SSO',
+        data: panStepData,
         user: {
-          id: updatedApplication.id,
-          phone: updatedApplication.phone,
-          email: updatedApplication.email,
-          currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
-          isEmailVerified: updatedApplication.isEmailVerified,
-          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+          id: freshApplication.id,
+          phone: freshApplication.phone,
+          email: freshApplication.email,
+          currentStep: freshApplication.currentStep,
+          nextStep: freshApplication.nextStep,
+          isEmailVerified: freshApplication.isEmailVerified,
+          isApplicationCompleted: freshApplication.isApplicationCompleted,
         },
       };
     } catch (error) {
       console.error('Google SSO email error:', error);
       return { success: false, message: 'Failed to verify email via Google SSO' };
     }
+  }
+
+  /**
+   * Attempts to prefetch the user's PAN via HyperVerge preFillPAN and stores it
+   * on the application. Non-fatal — failures are logged but do not surface to the user.
+   */
+  private async tryPreFillPAN(applicationId: string, mobile: string, name: string): Promise<void> {
+    const panClient = new HyperVergePanUtilityClient();
+    const result = await panClient.preFillPAN(applicationId, name, mobile);
+    if (result) {
+      // HyperVerge returns dob as "DD-MM-YYYY" — parse manually to avoid Invalid Date
+      let dateOfBirth: Date | undefined;
+      if (result.dob) {
+        const [day, month, year] = result.dob.split('-');
+        const parsed = new Date(`${year}-${month}-${day}`);
+        dateOfBirth = isNaN(parsed.getTime()) ? undefined : parsed;
+      }
+      await this.applicationService.updateApplication(applicationId, {
+        pan: result.pan,
+        dateOfBirth,
+      });
+      console.log(`[OnboardingService] PAN prefetched and saved for application ${applicationId}`);
+    }
+  }
+
+  /**
+   * Builds the PAN step UI data for the response.
+   * If the application has a prefetched PAN, populates the panConfirmation screen with real values.
+   * Otherwise returns only the manualPanEntry screen.
+   */
+  private buildPanStepData(application: { pan?: string; dateOfBirth?: Date; name?: string; fullName?: string }) {
+    const config = getStepUiConfig(ONBOARDING_STEP.PAN_VERIFICATION);
+    if (!config) return null;
+
+    if (!application.pan) {
+      return { manualPanEntry: config.manualPanEntry };
+    }
+
+    const formatDob = (date?: Date): string => {
+      if (!date) return '';
+      return new Date(date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+
+    return {
+      panConfirmation: {
+        ...config.panConfirmation,
+        panCard: {
+          ...config.panConfirmation?.panCard,
+          panNumber: application.pan,
+        },
+        details: {
+          ...config.panConfirmation?.details,
+          fullName: {
+            label: config.panConfirmation?.details?.fullName?.label ?? 'Name as per PAN',
+            value: application.fullName ?? application.name ?? '',
+          },
+          dob: {
+            label: config.panConfirmation?.details?.dob?.label ?? 'Date of birth',
+            value: formatDob(application.dateOfBirth),
+          },
+        },
+      },
+      manualPanEntry: config.manualPanEntry,
+    };
   }
 
   /**

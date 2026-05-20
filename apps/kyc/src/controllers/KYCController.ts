@@ -5,6 +5,7 @@ import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 import { Inject, Service } from 'typedi';
 import { getStepUiConfig } from '../utils/stepUiConfig';
 import { SimpleResponse } from '../dto/common.dto';
+import { ONBOARDING_STEP } from '../constants/AppConstants';
 
 @Service()
 @JsonController()
@@ -75,7 +76,20 @@ export class KYCController {
 
       const { application, isNew } = await this.applicationService.getOrCreateApplicationByUserId(tokenPayload.userId, phone);
       const nextStep = application.nextStep ?? application.currentStep;
-      const data = getStepUiConfig(nextStep);
+      const stepConfig = getStepUiConfig(nextStep);
+
+      let data: typeof stepConfig;
+      if (nextStep === ONBOARDING_STEP.PAN_VERIFICATION && stepConfig) {
+        if (application.pan) {
+          // PAN was prefetched — send both screens
+          data = stepConfig;
+        } else {
+          // No prefetched PAN — send only the manual entry screen
+          data = { manualPanEntry: stepConfig.manualPanEntry };
+        }
+      } else {
+        data = stepConfig;
+      }
 
       return {
         success: true,

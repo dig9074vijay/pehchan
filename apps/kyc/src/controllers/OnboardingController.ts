@@ -2,7 +2,7 @@ import { OnboardingService } from '../services/OnboardingService';
 import { Get, JsonController, Post, Body, HttpCode, Param, Req, Res, UseBefore } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 import { Inject, Service } from 'typedi';
-import { AuthMiddleware } from '../middlewares/AuthMiddleware';
+import { IdTokenMiddleware } from '../middlewares/IdTokenMiddleware';
 import { CurrentUser, UserPayload } from '../decorators/CurrentUser';
 import {
   PANVerificationRequest,
@@ -29,9 +29,9 @@ import {
 } from '../dto/common.dto';
 
 @Service()
-@UseBefore(AuthMiddleware)
+@UseBefore(IdTokenMiddleware)
 @JsonController('/user')
-@OpenAPI({ security: [{ BearerAuth: [] }] })
+@OpenAPI({ security: [{ IdToken: [] }] })
 export class OnboardingController {
   @Inject()
   private onboardingService!: OnboardingService;
