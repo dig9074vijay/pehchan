@@ -150,8 +150,6 @@ export class HyperVergePanUtilityClient extends BasePanUtilityClient {
    */
   async preFillPAN(transactionId: string, name: string, mobile: string): Promise<{ pan: string; dob: string } | null> {
     try {
-      console.log("name",name);
-      console.log("mobile",mobile);
       const response = await axios.post<HyperVergePreFillPANResponse>(
         `${this.config.baseUrl}/v1/preFillPAN`,
         {

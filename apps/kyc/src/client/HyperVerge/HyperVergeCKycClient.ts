@@ -6,6 +6,7 @@ import { CKycErrorCode } from '../../enums/KYCEnums';
 import { CKycError } from '../../classes/CKycError';
 import { PAN_VERIFICATION_CONFIG } from '../../config/panVerificationConfig';
 import type { CKycDownloadData, CKycStatusResponse } from '../../types/ckyc.types';
+import type { CKycInitiateResult } from '../../interfaces/CKycClient';
 
 // ---------------------------------------------------------------------------
 // HyperVerge raw CKYC API response shapes
@@ -152,7 +153,8 @@ export class HyperVergeCKycClient extends BaseCKycClient {
     baseUrl: 'http://localhost:8080',
     endPoints: {
       checkStatus: '/api/v1/start',
-      download: '/ckyc/download',
+      download: '/api/v1/validateOtpAndDownload',
+      validateOtp: '/api/v1/validateOtpAndDownload',
     },
     headers: {
       appId: PAN_VERIFICATION_CONFIG.HYPERVERGE.CLIENT_ID,
@@ -163,16 +165,72 @@ export class HyperVergeCKycClient extends BaseCKycClient {
   };
 
   protected buildCheckCKycStatusRequest(request: HttpRequest, applicationId: string, pan: string): HttpRequest {
-    // transactionId is per-user — set as header here, not in static config
     request.headers = { ...request.headers, transactionId: applicationId };
     request.method = HttpMethod.POST;
     request.data = {
       idNo: pan,
-      idType: 'C', // C = PAN card in CKYC registry
+      idType: 'C',
       entityType: 'individual',
       returnOnlySearchResponse: 'yes',
       returnckycRefNo: 'yes',
       outputImageType: 'base64',
+    };
+    return request;
+  }
+
+  // ---------------------------------------------------------------------------
+  // New two-step flow
+  // ---------------------------------------------------------------------------
+
+  protected buildInitiateCKycRequest(request: HttpRequest, applicationId: string, pan: string, mobile: string): HttpRequest {
+    request.headers = { ...request.headers, transactionId: applicationId };
+    request.method = HttpMethod.POST;
+    request.data = {
+      idNo: pan,
+      idType: 'C', // C = PAN
+      entityType: 'individual',
+      mobileNo: mobile,
+      returnOnlySearchResponse: 'no',
+      returnckycRefNo: 'yes',
+      outputImageType: 'base64',
+    };
+    return request;
+  }
+
+  protected parseInitiateCKycResponse(data: unknown): CKycInitiateResult {
+    const res = data as HyperVergeCKycStatusResponse;
+
+    // 404 — no CKYC record for this PAN
+    if (res.statusCode === '404') return { found: false };
+
+    if (res.status !== 'success') {
+      // Auth / server error — surface as thrown error
+      const errMsg = (res as any)?.error?.message ?? res.message ?? 'unknown error';
+      throw new Error(`[HyperVergeCKycClient] initiateCKyc failed (${res.statusCode}): ${errMsg}`);
+    }
+
+    // Success — OTP was triggered; result contains requestId
+    const requestId = (res.result as any)?.requestId as string | undefined;
+    const message = (res.result as any)?.message as string | undefined;
+
+    if (!requestId) {
+      throw new Error(`[HyperVergeCKycClient] initiateCKyc: success but no requestId in response`);
+    }
+
+    return { found: true, requestId, message };
+  }
+
+  protected buildValidateOtpRequest(request: HttpRequest, applicationId: string, requestId: string, otp: string): HttpRequest {
+    request.headers = { ...request.headers, transactionId: applicationId };
+    request.method = HttpMethod.POST;
+    request.data = {
+      otp,
+      requestId,
+      entityType: 'individual',
+      outputImageType: 'base64',
+      returnRecordCountDetails: 'yes',
+      returnckycRefNo: 'yes',
+      returnResidentialStatus: 'yes',
     };
     return request;
   }
@@ -216,13 +274,13 @@ export class HyperVergeCKycClient extends BaseCKycClient {
     const res = data as HyperVergeCKycDownloadResponse;
 
     if (res.status !== 'success' || !res.result) {
-      const msg = res.message ?? '';
-      // 404 — OTP validation failures (distinguish exhausted vs still retryable)
+      // Error message lives in res.error.message per the HyperVerge API spec
+      const msg = (res as any)?.error?.message ?? res.message ?? '';
       if (res.statusCode === '404') {
         if (msg.includes('unsuccessful') || msg.includes('exhausted')) {
-          throw new CKycError(CKycErrorCode.OTP_EXHAUSTED);
+          throw new CKycError(CKycErrorCode.OTP_EXHAUSTED, msg);
         }
-        throw new CKycError(CKycErrorCode.OTP_INVALID);
+        throw new CKycError(CKycErrorCode.OTP_INVALID, msg);
       }
       throw new Error(`[HyperVergeCKycClient] CKYC download failed (${res.statusCode}): ${msg || 'unknown error'}`);
     }

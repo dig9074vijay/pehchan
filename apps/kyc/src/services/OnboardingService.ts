@@ -454,6 +454,220 @@ export class OnboardingService {
   }
 
   /**
+   * Verify CKYC OTP and download CKYC record.
+   * Called after verifyPanNumber returns { ckycOtpSent: true }.
+   * Downloads the CKYC data, applies address + personal details to the application,
+   * then runs KRA + OPV to complete PAN verification.
+   */
+  async verifyCkycOtp(applicationId: string, otp: string): Promise<UserResponse | ErrorResponse> {
+    try {
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) return { success: false, message: 'Application not found' };
+
+      const requestId = (application.ckycData as any)?.requestId as string | undefined;
+      if (!requestId) {
+        return { success: false, message: 'No CKYC session found. Please restart PAN verification.' };
+      }
+
+      const ckycClient = CKycClientFactory.getClient();
+      let ckycData: CKycDownloadData;
+      try {
+        ckycData = await ckycClient.validateOtpAndDownload(applicationId, requestId, otp);
+      } catch (err) {
+        if (err instanceof CKycError) {
+          if (err.code === CKycErrorCode.OTP_INVALID) {
+            const remaining = err.message?.match(/\d+/)?.[0];
+            return {
+              success: false,
+              message: remaining ? `Invalid OTP. ${remaining} attempt(s) remaining.` : 'Invalid OTP entered.',
+            };
+          }
+          if (err.code === CKycErrorCode.OTP_EXHAUSTED) {
+            return { success: false, message: 'All OTP attempts exhausted. Please restart PAN verification.' };
+          }
+        }
+        console.error('[OnboardingService] verifyCkycOtp error:', err);
+        return { success: false, message: 'Failed to verify CKYC OTP' };
+      }
+
+      const pan = application.pan!;
+      const dob = application.dateOfBirth
+        ? `${String(application.dateOfBirth.getDate()).padStart(2, '0')}/${String(application.dateOfBirth.getMonth() + 1).padStart(2, '0')}/${application.dateOfBirth.getFullYear()}`
+        : '';
+
+      const updatePayload: Parameters<typeof this.applicationService.updateApplication>[1] = {
+        isPanVerified: true,
+        panVerificationMode: PAN_VERIFICATION_MODE.PAN_NUMBER,
+        ckycData: { ...((application.ckycData as any) ?? {}), downloaded: true },
+      };
+
+      this.applyFromCKycData(updatePayload, ckycData);
+      await this.storeCkycDocuments(applicationId, ckycData);
+
+      // KRA fetch
+      const kraClient = KraClientFactory.getClient();
+      const panUtilityClient = PanVerifyClientFactory.getClient();
+      let kraData: KraKycData | null = null;
+      try {
+        kraData = await kraClient.getKraData(applicationId, pan, dob);
+        this.applyFromKraData(updatePayload, kraData);
+      } catch (err) {
+        if (err instanceof KraError) {
+          if (err.code === KraErrorCode.NO_RECORD || err.code === KraErrorCode.PAN_DOB_MISMATCH) {
+            console.log(`KRA: ${err.code} for PAN ${maskPanNumber(pan)}`);
+          } else {
+            return { success: false, message: 'Unable to verify PAN via KRA' };
+          }
+        } else {
+          console.error('Unexpected KRA error in verifyCkycOtp:', err);
+          return { success: false, message: 'Unable to verify PAN via KRA' };
+        }
+      }
+
+      // OPV
+      let resolvedName = (ckycData?.personal_details?.full_name ?? '') || kraData?.name || application.name || '';
+      if (!resolvedName.trim()) {
+        resolvedName = await panUtilityClient.getFullNameFromPan(applicationId, pan);
+        if (!resolvedName.trim()) {
+          return { success: false, message: 'Full name could not be determined' };
+        }
+      }
+
+      let opvResult;
+      try {
+        opvResult = await panUtilityClient.verifyPan(
+          applicationId,
+          pan,
+          resolvedName,
+          ckycData?.personal_details?.father_full_name || kraData?.fatherName || '',
+          dob
+        );
+      } catch (opvError) {
+        console.error('OPV failure in verifyCkycOtp:', opvError);
+        return { success: false, message: 'Unable to process PAN card' };
+      }
+
+      if (!opvResult.isAadhaarLinked) {
+        const panCfg = getStepUiConfig(ONBOARDING_STEP.PAN_VERIFICATION);
+        return {
+          success: false,
+          message: 'PAN is not linked with Aadhaar',
+          data: { panVerification: { aadhaarPanLinkError: panCfg?.panVerification?.aadhaarPanLinkError } },
+        } as any;
+      }
+
+      updatePayload.name = opvResult.name || resolvedName;
+      updatePayload.currentStep = ONBOARDING_STEP.AADHAAR_VERIFICATION;
+      updatePayload.nextStep = ONBOARDING_STEP.AADHAAR_VERIFICATION;
+
+      const updatedApplication = await this.applicationService.updateApplication(application.id, updatePayload);
+      if (!updatedApplication) return { success: false, message: 'Failed to update application' };
+
+      await this.redis.setWithExpiry(`application:${updatedApplication.id}`, JSON.stringify(updatedApplication), 604800);
+
+      // Build address string from CKYC permanent address fields
+      const pd = ckycData.personal_details;
+      const addressParts = [
+        pd.perm_line1,
+        pd.perm_line2,
+        pd.perm_line3,
+        pd.perm_city,
+        pd.perm_dist,
+        pd.perm_state,
+        pd.perm_country,
+        pd.perm_pin,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      const address = {
+        line1: pd.perm_line1,
+        line2: pd.perm_line2,
+        line3: pd.perm_line3,
+        city: pd.perm_city,
+        district: pd.perm_dist,
+        state: pd.perm_state,
+        country: pd.perm_country,
+        pincode: pd.perm_pin,
+      };
+
+      const ckycFlowConfig = getStepUiConfig(ONBOARDING_STEP.AADHAAR_VERIFICATION);
+      const addressConfirmation = {
+        ...ckycFlowConfig?.ckycFlow?.addressConfirmation,
+        addressCard: {
+          logoUrl: ckycFlowConfig?.ckycFlow?.addressConfirmation?.addressCard?.logoUrl ?? '',
+          title: 'Address',
+          address: addressParts,
+        },
+      };
+
+      return {
+        success: true,
+        message: 'CKYC verified successfully',
+        data: { ckycFlow: { addressConfirmation }, address },
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          pan: updatedApplication.pan,
+          name: updatedApplication.name,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          isPanVerified: updatedApplication.isPanVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+        },
+      };
+    } catch (error) {
+      console.error('verifyCkycOtp unexpected error:', error);
+      return { success: false, message: 'Failed to verify CKYC OTP' };
+    }
+  }
+
+  /**
+   * Confirm CKYC address and advance to selfie verification step.
+   * Called after the user confirms the address shown on the addressConfirmation screen.
+   */
+  async confirmCkycAddress(applicationId: string): Promise<UserResponse | ErrorResponse> {
+    try {
+      const application = await this.applicationService.getApplicationById(applicationId);
+      if (!application) {
+        return { success: false, message: 'Application not found' };
+      }
+
+      const updatedApplication = await this.applicationService.updateApplication(application.id, {
+        currentStep: ONBOARDING_STEP.LIVELINESS_DETECTION,
+        nextStep: ONBOARDING_STEP.LIVELINESS_DETECTION,
+      });
+
+      if (!updatedApplication) {
+        return { success: false, message: 'Failed to update application' };
+      }
+
+      await this.redis.setWithExpiry(`application:${updatedApplication.id}`, JSON.stringify(updatedApplication), 604800);
+
+      const ckycFlowConfig = getStepUiConfig(ONBOARDING_STEP.AADHAAR_VERIFICATION);
+      return {
+        success: true,
+        message: 'Address confirmed. Please complete selfie verification.',
+        data: { ckycFlow: { selfieVerification: ckycFlowConfig?.ckycFlow?.selfieVerification } },
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          pan: updatedApplication.pan,
+          name: updatedApplication.name,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          isPanVerified: updatedApplication.isPanVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+        },
+      };
+    } catch (error) {
+      console.error('confirmCkycAddress unexpected error:', error);
+      return { success: false, message: 'Failed to confirm CKYC address' };
+    }
+  }
+
+  /**
    * Verify PAN number and DOB
    */
   async verifyPanNumber(applicationId: string, panNumber: string, dob: string, fullName?: string): Promise<UserResponse | ErrorResponse> {
@@ -503,48 +717,70 @@ export class OnboardingService {
       const category = getCategoryFromPAN(normalizedPan);
 
       // -----------------------------------------------------------------------
-      // Build update payload — fields guaranteed regardless of CKYC / KRA outcome.
-      // applyFromCKycData / applyFromKraData below mutate it in-place (mirrors Go's
-      // `args` pattern); CKYC runs first so its fields take precedence over KRA.
+      // Step 1: CKYC initiate — search CKYC registry and trigger OTP if found
       // -----------------------------------------------------------------------
-      const updatePayload: Parameters<typeof this.applicationService.updateApplication>[1] = {
-        pan: normalizedPan,
-        dateOfBirth: dobDate,
-        category,
-        isPanVerified: true,
-        panVerificationMode: PAN_VERIFICATION_MODE.PAN_NUMBER,
-      };
+      let ckycOtpSent = false;
+      let ckycRequestId: string | undefined;
 
-      // -----------------------------------------------------------------------
-      // Step 1: CKYC fetch
-      // Attempt to pull the applicant's Central KYC record.
-      // Errors are non-fatal: NO_RECORD means the user is not in the CKYC registry
-      // (common for first-time investors); PAN_DOB_MISMATCH means the DOB entered
-      // doesn't match the registry — we still allow the flow to proceed but keep
-      // the user on PAN_VERIFICATION so they can correct it.
-      // -----------------------------------------------------------------------
-      let ckycData: CKycDownloadData | null = null;
-      let panDobMismatch = false;
       const ckycClient = CKycClientFactory.getClient();
       const kraClient = KraClientFactory.getClient();
       const panUtilityClient = PanVerifyClientFactory.getClient();
+
       try {
-        ckycData = await ckycClient.getCKycData(applicationId, normalizedPan, dob);
-        this.applyFromCKycData(updatePayload, ckycData);
-        await this.storeCkycDocuments(applicationId, ckycData);
-      } catch (ckycError) {
-        if (ckycError instanceof CKycError && ckycError.code === CKycErrorCode.NO_RECORD) {
-          // PAN not present in CKYC registry — not an error, continue without CKYC data
-          console.log(`No CKYC record found for PAN: ${maskPanNumber(normalizedPan)}`);
-        } else if (ckycError instanceof CKycError && ckycError.code === CKycErrorCode.PAN_DOB_MISMATCH) {
-          // DOB provided does not match the CKYC registry entry for this PAN
-          console.log(`PAN / DOB mismatch in CKYC registry for PAN: ${maskPanNumber(normalizedPan)}`);
-          panDobMismatch = true;
+        const ckycInitResult = await ckycClient.initiateCKyc(applicationId, normalizedPan, application.phone);
+
+        if (ckycInitResult.found && ckycInitResult.requestId) {
+          // CKYC record found — OTP has been triggered
+          ckycOtpSent = true;
+          ckycRequestId = ckycInitResult.requestId;
+          console.log(`[OnboardingService] CKYC OTP triggered for application ${applicationId}`);
         } else {
-          console.error('Unexpected error fetching CKYC data:', ckycError);
-          return { success: false, message: 'Unable to verify PAN via CKYC' };
+          // No CKYC record — will fall through to Digilocker
+          console.log(`No CKYC record found for PAN: ${maskPanNumber(normalizedPan)}`);
         }
+      } catch (ckycError) {
+        console.error('Unexpected error initiating CKYC:', ckycError);
+        return { success: false, message: 'Unable to initiate CKYC verification' };
       }
+
+      // Save PAN + DOB + ckycRequestId (in ckycData) immediately so subsequent
+      // steps have the data regardless of CKYC OTP outcome.
+      const basePayload: Parameters<typeof this.applicationService.updateApplication>[1] = {
+        pan: normalizedPan,
+        dateOfBirth: dobDate,
+        category,
+        isPanVerified: false, // will be set true after OTP + OPV succeed
+        panVerificationMode: PAN_VERIFICATION_MODE.PAN_NUMBER,
+        ckycData: ckycRequestId ? { requestId: ckycRequestId } : undefined,
+      };
+
+      if (ckycOtpSent) {
+        // Advance to AADHAAR_VERIFICATION so the client shows the CKYC OTP screen
+        await this.applicationService.updateApplication(application.id, {
+          ...basePayload,
+          currentStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
+          nextStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
+        });
+        const ckycFlowConfig = getStepUiConfig(ONBOARDING_STEP.AADHAAR_VERIFICATION);
+        return {
+          success: true,
+          message: 'CKYC record found. OTP has been sent to your registered mobile number.',
+          data: { ckycFlow: { otpVerification: ckycFlowConfig?.ckycFlow?.otpVerification } },
+          user: {
+            id: application.id,
+            phone: application.phone,
+            email: application.email,
+            currentStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
+            nextStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
+          } as any,
+        };
+      }
+
+      // No CKYC record — build update payload and proceed to KRA + OPV
+      const updatePayload: Parameters<typeof this.applicationService.updateApplication>[1] = {
+        ...basePayload,
+        isPanVerified: true,
+      };
 
       // -----------------------------------------------------------------------
       // Step 2: KRA fetch
@@ -566,7 +802,6 @@ export class OnboardingService {
             console.log(`No KRA record found for PAN: ${maskPanNumber(normalizedPan)}`);
           } else if (err.code === KraErrorCode.PAN_DOB_MISMATCH) {
             console.log(`PAN / DOB mismatch in KRA registry for PAN: ${maskPanNumber(normalizedPan)}`);
-            panDobMismatch = true;
           } else if (err.code === KraErrorCode.KRA_REJECTED) {
             console.error(`KRA rejected PAN: ${maskPanNumber(normalizedPan)} —`, err.message);
             return { success: false, message: 'Unable to verify PAN via KRA' };
@@ -588,8 +823,8 @@ export class OnboardingService {
       // Business outcomes (invalid PAN, not Aadhaar-linked) block the flow.
       // -----------------------------------------------------------------------
 
-      // Resolve full name before OPV: request body → CKYC → KRA → existing DB record
-      let resolvedName = fullName || (ckycData?.personal_details?.full_name ?? '') || kraData?.name || application.name;
+      // Resolve full name before OPV: request body → KRA → existing DB record
+      let resolvedName = fullName || kraData?.name || application.name;
 
       if (!resolvedName || resolvedName.trim() === '') {
         resolvedName = await panUtilityClient.getFullNameFromPan(applicationId, normalizedPan);
@@ -601,13 +836,7 @@ export class OnboardingService {
 
       let opvResult;
       try {
-        opvResult = await panUtilityClient.verifyPan(
-          applicationId,
-          normalizedPan,
-          resolvedName,
-          ckycData?.personal_details?.father_full_name || kraData?.fatherName || '',
-          dob
-        );
+        opvResult = await panUtilityClient.verifyPan(applicationId, normalizedPan, resolvedName, kraData?.fatherName || '', dob);
       } catch (opvError) {
         console.error('OPV infrastructure failure:', opvError);
         return { success: false, message: 'Unable to process PAN card' };
@@ -620,14 +849,19 @@ export class OnboardingService {
 
       if (!opvResult.isAadhaarLinked) {
         console.error(`OPV: PAN not linked to Aadhaar for PAN: ${maskPanNumber(normalizedPan)}`);
-        return { success: false, message: 'PAN is not linked with Aadhaar' };
+        const panCfg = getStepUiConfig(ONBOARDING_STEP.PAN_VERIFICATION);
+        return {
+          success: false,
+          message: 'PAN is not linked with Aadhaar',
+          data: { panVerification: { aadhaarPanLinkError: panCfg?.panVerification?.aadhaarPanLinkError } },
+        } as any;
       }
 
       // -----------------------------------------------------------------------
       // Finalise payload — name and step depend on results from all three fetches
       // OPV name takes precedence as it is authoritative (income-tax database)
       // -----------------------------------------------------------------------
-      const nextStep = panDobMismatch ? ONBOARDING_STEP.PAN_VERIFICATION : ONBOARDING_STEP.AADHAAR_VERIFICATION;
+      const nextStep = ONBOARDING_STEP.AADHAAR_VERIFICATION;
       updatePayload.name = opvResult.name || resolvedName;
       updatePayload.currentStep = nextStep;
       updatePayload.nextStep = nextStep;
@@ -645,9 +879,11 @@ export class OnboardingService {
       // Refresh the 7-day application cache entry after PAN verification
       await this.redis.setWithExpiry(`application:${updatedApplication.id}`, JSON.stringify(updatedApplication), 604800);
 
+      const ckycFlowConfig = getStepUiConfig(ONBOARDING_STEP.AADHAAR_VERIFICATION);
       return {
         success: true,
         message: 'PAN verified successfully',
+        data: { ckycFlow: { ckycNotFound: ckycFlowConfig?.ckycFlow?.ckycNotFound } },
         user: {
           id: updatedApplication.id,
           phone: updatedApplication.phone,

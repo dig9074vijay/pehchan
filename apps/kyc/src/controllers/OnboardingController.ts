@@ -99,6 +99,109 @@ export class OnboardingController {
     return await this.onboardingService.verifyPanNumber(user.applicationId!, body.pan, body.dateOfBirth, body.fullName);
   }
 
+  @Post('/ckyc-otp')
+  @HttpCode(200)
+  @OpenAPI({
+    summary: 'Verify CKYC OTP',
+    description:
+      'Validates the OTP sent to the mobile number registered in the CKYC registry and downloads the CKYC record. ' +
+      'Call this after POST /user/pan-number returns ckycOtpSent: true. ' +
+      'On success returns the verified address from the CKYC record and advances the application to the Aadhaar verification step.',
+    tags: ['PAN Verification'],
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['otp'],
+            properties: {
+              otp: { type: 'string', example: '123456', description: 'OTP received on CKYC-registered mobile' },
+            },
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'CKYC verified — address returned',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean' },
+                message: { type: 'string' },
+                data: {
+                  type: 'object',
+                  properties: {
+                    address: {
+                      type: 'object',
+                      properties: {
+                        line1: { type: 'string' },
+                        line2: { type: 'string' },
+                        line3: { type: 'string' },
+                        city: { type: 'string' },
+                        district: { type: 'string' },
+                        state: { type: 'string' },
+                        country: { type: 'string' },
+                        pincode: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      400: { description: 'Invalid OTP or session expired' },
+    },
+  })
+  public async verifyCkycOtp(@CurrentUser() user: UserPayload, @Body() body: { otp: string }): Promise<UserResponse | ErrorResponse> {
+    return await this.onboardingService.verifyCkycOtp(user.applicationId!, body.otp);
+  }
+
+  @Post('/ckyc/confirm')
+  @HttpCode(200)
+  @OpenAPI({
+    summary: 'Confirm CKYC address',
+    description:
+      'Called when the user confirms their CKYC address on the addressConfirmation screen. ' +
+      'Advances the application to the selfie verification step and returns the selfie capture screen config.',
+    tags: ['CKYC / Aadhaar verification'],
+    responses: {
+      200: {
+        description: 'Address confirmed — selfie verification screen data returned',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean' },
+                message: { type: 'string' },
+                data: {
+                  type: 'object',
+                  properties: {
+                    ckycFlow: {
+                      type: 'object',
+                      properties: {
+                        selfieVerification: { type: 'object', description: 'Selfie capture screen configuration' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  public async confirmCkycAddress(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
+    return await this.onboardingService.confirmCkycAddress(user.applicationId!);
+  }
+
   @Post('/pan-proof-upload')
   @HttpCode(200)
   @OpenAPI({
