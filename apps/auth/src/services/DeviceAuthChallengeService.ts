@@ -5,14 +5,15 @@ import { AuditEventStatus } from '../entity/AuditLog';
 import { User } from '../entity/User';
 import { UserDevice } from '../entity/UserDevice';
 import { LocalAuthMethod, UserDeviceStatus } from '../enum/AuthEnum';
-import { MPINAuthData, TwoFaErrorType, TwoFaChallengeRequest, TwoFaVerifyRequest } from '../interfaces/AuthModel';
+import { TwoFaErrorType, TwoFaChallengeRequest, TwoFaVerifyRequest } from '../interfaces/AuthModel';
+import { TwoFaResult } from '../dto/auth.dto';
 import { RequestContextMeta } from '../interfaces/SessionModel';
 import { MPIN_CHALLENGE_EXPIRY_SECONDS, MPIN_LOCK_SECONDS, MPIN_MAX_FAILED_ATTEMPTS } from '../constants/AppConstants';
 import { AuthChallengeRepository } from '../repository/AuthChallengeRepository';
 import { UserDeviceRepository } from '../repository/UserDeviceRepository';
 import { AuditLogService } from './AuditLogService';
 import { CryptoSignatureService } from './CryptoSignatureService';
-import { UserService } from './UserService';
+import { UserRepository } from '../repository/UserRepository';
 
 interface CreateDeviceChallengeInput {
   request: TwoFaChallengeRequest;
@@ -39,13 +40,13 @@ export type VerifiedDeviceChallenge =
     }
   | {
       success: false;
-      response: MPINAuthData;
+      response: TwoFaResult;
     };
 
 @Service()
 export class DeviceAuthChallengeService {
   @Inject()
-  private userService!: UserService;
+  private userService!: UserRepository;
 
   @Inject()
   private userDeviceRepository!: UserDeviceRepository;
@@ -59,20 +60,15 @@ export class DeviceAuthChallengeService {
   @Inject()
   private auditLogService!: AuditLogService;
 
-  async createChallenge(input: CreateDeviceChallengeInput): Promise<MPINAuthData> {
+  async createChallenge(input: CreateDeviceChallengeInput): Promise<TwoFaResult> {
     const { request, context, authMethod, requireBiometricEnabled, auditFailureEvent } = input;
-    const user = await this.userService.getUserByMobileNumber(request.mobileNumber);
+    const user = await this.userService.findByMobileNumber(request.mobileNumber);
     if (!user) {
       return {
         success: false,
         message: 'user not found',
         errorType: TwoFaErrorType.USER_NOT_FOUND,
       };
-    }
-
-    const userCheck = this.validateUserCanUseDeviceAuth(user);
-    if (!userCheck.success) {
-      return userCheck;
     }
 
     const deviceValidation = await this.validateDeviceForChallenge({
@@ -164,19 +160,10 @@ export class DeviceAuthChallengeService {
       };
     }
 
-    const user = await this.userService.getUserById(challenge.userId);
+    const user = await this.userService.findById(challenge.userId);
     if (!user) {
       await this.markChallengeFailed(challenge, 'user not found');
       return this.failedResponse('user not found', TwoFaErrorType.USER_NOT_FOUND);
-    }
-
-    const userCheck = this.validateUserCanUseDeviceAuth(user);
-    if (!userCheck.success) {
-      await this.markChallengeFailed(challenge, userCheck.message);
-      return {
-        success: false,
-        response: userCheck,
-      };
     }
 
     const consumed = await this.authChallengeRepository.consumePendingChallenge(challenge.id);
@@ -204,7 +191,7 @@ export class DeviceAuthChallengeService {
     context: RequestContextMeta;
     requireBiometricEnabled: boolean;
     auditFailureEvent: string;
-  }): Promise<{ success: true; device: UserDevice } | { success: false; response: MPINAuthData }> {
+  }): Promise<{ success: true; device: UserDevice } | { success: false; response: TwoFaResult }> {
     const { userId, deviceId, publicKeyId, context, requireBiometricEnabled, auditFailureEvent } = input;
 
     if (deviceId !== context.deviceID) {
@@ -240,7 +227,7 @@ export class DeviceAuthChallengeService {
     context: RequestContextMeta;
     requireBiometricEnabled: boolean;
     auditFailureEvent: string;
-  }): Promise<{ success: true; device: UserDevice } | { success: false; response: MPINAuthData }> {
+  }): Promise<{ success: true; device: UserDevice } | { success: false; response: TwoFaResult }> {
     const { challenge, deviceId, publicKeyId, context, requireBiometricEnabled, auditFailureEvent } = input;
     const device = await this.userDeviceRepository.findById(publicKeyId);
 
@@ -293,7 +280,7 @@ export class DeviceAuthChallengeService {
     context: RequestContextMeta,
     requireBiometricEnabled: boolean,
     auditFailureEvent: string
-  ): Promise<{ success: true } | { success: false; response: MPINAuthData }> {
+  ): Promise<{ success: true } | { success: false; response: TwoFaResult }> {
     this.clearExpiredDeviceLock(device);
 
     if (!this.deviceFingerprintMatches(device, context)) {
@@ -345,29 +332,6 @@ export class DeviceAuthChallengeService {
     };
   }
 
-  private validateUserCanUseDeviceAuth(user: { blocked: boolean; resetPassword: boolean }): MPINAuthData {
-    if (user.blocked) {
-      return {
-        success: false,
-        message: 'user account blocked',
-        errorType: TwoFaErrorType.USER_BLOCKED,
-      };
-    }
-
-    if (user.resetPassword) {
-      return {
-        success: false,
-        message: 'password reset required',
-        errorType: TwoFaErrorType.PASSWORD_RESET_REQUIRED,
-      };
-    }
-
-    return {
-      success: true,
-      message: 'user can use device auth',
-    };
-  }
-
   private deviceFingerprintMatches(device: UserDevice, context: RequestContextMeta): boolean {
     return crypto.timingSafeEqual(Buffer.from(device.deviceFingerprintHash), Buffer.from(context.deviceFingerprintHash));
   }
@@ -386,7 +350,7 @@ export class DeviceAuthChallengeService {
     }
   }
 
-  private async recordInvalidSignature(device: UserDevice, context: RequestContextMeta, auditFailureEvent: string): Promise<MPINAuthData> {
+  private async recordInvalidSignature(device: UserDevice, context: RequestContextMeta, auditFailureEvent: string): Promise<TwoFaResult> {
     device.failedAttempts = (device.failedAttempts ?? 0) + 1;
 
     if (device.failedAttempts >= MPIN_MAX_FAILED_ATTEMPTS) {
@@ -433,7 +397,7 @@ export class DeviceAuthChallengeService {
     context: RequestContextMeta,
     reason: string,
     auditFailureEvent: string
-  ): Promise<MPINAuthData> {
+  ): Promise<TwoFaResult> {
     await this.auditLogService.record({
       userId,
       event: auditFailureEvent,

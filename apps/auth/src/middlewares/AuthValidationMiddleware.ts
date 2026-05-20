@@ -1,6 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
 import {
-  CreateUserRequest,
   EnableBiometricRequest,
   MobileDeviceType,
   TwoFaChallengeRequest,
@@ -45,7 +44,7 @@ function defineFields<T>() {
 const REQUEST_ID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MOBILE_NUMBER_PATTERN = /^\+?[0-9]{10,15}$/;
-const DEVICE_TYPE_PATTERN = /^(android|ios)$/i;
+// const DEVICE_TYPE_PATTERN = /^(android|ios)$/i;
 const DEVICE_OS_VERSION_PATTERN = /^[a-zA-Z0-9._ -]{1,32}$/;
 const DEVICE_MODEL_PATTERN = /^[a-zA-Z0-9._ -]{2,128}$/;
 const APP_VERSION_PATTERN = /^[a-zA-Z0-9._-]{1,32}$/;
@@ -126,41 +125,6 @@ function composeValidators(...validators: Array<(request: Request, response: Res
 }
 
 const sendOTPFields = defineFields<SendOTPRequest>()([
-  {
-    key: 'deviceID',
-    label: 'Device ID',
-    minLength: 8,
-    maxLength: 128,
-  },
-  {
-    key: 'deviceType',
-    label: 'Device type',
-    minLength: 3,
-    maxLength: 16,
-    pattern: DEVICE_TYPE_PATTERN,
-    patternMessage: 'Device type must be android or ios',
-  },
-  {
-    key: 'deviceModel',
-    label: 'Device model',
-    minLength: 2,
-    maxLength: 128,
-    pattern: DEVICE_MODEL_PATTERN,
-  },
-  {
-    key: 'osVersion',
-    label: 'OS version',
-    minLength: 1,
-    maxLength: 32,
-    pattern: DEVICE_OS_VERSION_PATTERN,
-  },
-  {
-    key: 'appVersion',
-    label: 'App version',
-    minLength: 1,
-    maxLength: 32,
-    pattern: APP_VERSION_PATTERN,
-  },
   {
     key: 'mobileNumber',
     label: 'Mobile number',
@@ -295,17 +259,6 @@ const enableBiometricFields = defineFields<EnableBiometricRequest>()([
   },
 ]);
 
-const createUserFields = defineFields<CreateUserRequest>()([
-  {
-    key: 'mobileNumber',
-    label: 'Mobile number',
-    minLength: 10,
-    maxLength: 15,
-    pattern: MOBILE_NUMBER_PATTERN,
-    patternMessage: 'Mobile number must contain 10 to 15 digits and may start with +',
-  },
-]);
-
 function validateMobileHeaders(request: Request, response: Response, next: NextFunction): void {
   const deviceId = request.header(DEVICE_ID_HEADER_NAME)?.trim();
   const deviceType = request.header(DEVICE_TYPE_HEADER_NAME)?.trim().toLowerCase();
@@ -404,5 +357,5 @@ export const validateResetMPINDeviceRequest = composeValidators(
   validateOptionalMPINAlgorithm
 );
 export const validateRevokeMPINDeviceRequest = validateRevokeMPINDeviceBody;
-export const validateCreateUserRequest = createBodyValidator<CreateUserRequest>(createUserFields);
+
 export const validateMobileDeviceHeaders = validateMobileHeaders;

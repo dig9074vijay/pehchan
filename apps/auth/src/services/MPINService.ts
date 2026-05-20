@@ -2,7 +2,6 @@ import { Inject, Service } from 'typedi';
 import { AuditEventStatus } from '../entity/AuditLog';
 import { DeviceKeyAlgorithm, LocalAuthMethod, UserDeviceStatus } from '../enum/AuthEnum';
 import {
-  MPINAuthData,
   RegisterMPINDeviceRequest,
   ResetMPINDeviceRequest,
   RevokeMPINDeviceRequest,
@@ -10,6 +9,7 @@ import {
   TwoFaErrorType,
   TwoFaVerifyRequest,
 } from '../interfaces/AuthModel';
+import { TwoFaResult } from '../dto/auth.dto';
 import { RequestContextMeta } from '../interfaces/SessionModel';
 import { UserDeviceRepository } from '../repository/UserDeviceRepository';
 import { AuditLogService } from './AuditLogService';
@@ -17,12 +17,11 @@ import { CryptoSignatureService } from './CryptoSignatureService';
 import { DeviceAuthChallengeService } from './DeviceAuthChallengeService';
 import { SessionService } from './SessionService';
 import { TokenService } from './TokenService';
-import { UserService } from './UserService';
-
+import { UserRepository } from '../repository/UserRepository';
 @Service()
 export class MPINService {
   @Inject()
-  private userService!: UserService;
+  private userService!: UserRepository;
 
   @Inject()
   private userDeviceRepository!: UserDeviceRepository;
@@ -42,19 +41,14 @@ export class MPINService {
   @Inject()
   private auditLogService!: AuditLogService;
 
-  async registerDevice(userId: string, request: RegisterMPINDeviceRequest, context: RequestContextMeta): Promise<MPINAuthData> {
-    const user = await this.userService.getUserById(userId);
+  async registerDevice(userId: string, request: RegisterMPINDeviceRequest, context: RequestContextMeta): Promise<TwoFaResult> {
+    const user = await this.userService.findById(userId);
     if (!user) {
       return {
         success: false,
         message: 'user not found',
         errorType: TwoFaErrorType.USER_NOT_FOUND,
       };
-    }
-
-    const userCheck = this.validateUserCanUseMPIN(user);
-    if (!userCheck.success) {
-      return userCheck;
     }
 
     const keyAlgorithm = request.keyAlgorithm ?? DeviceKeyAlgorithm.ED25519;
@@ -68,7 +62,7 @@ export class MPINService {
       };
     }
 
-    const existingDevice = await this.userDeviceRepository.findActiveForUserDevice(user.userId, context.deviceID);
+    const existingDevice = await this.userDeviceRepository.findActiveForUserDevice(user.userId, context.deviceID!);
     if (existingDevice) {
       existingDevice.status = UserDeviceStatus.REVOKED;
       existingDevice.revokedAt = new Date();
@@ -115,7 +109,7 @@ export class MPINService {
     };
   }
 
-  async createChallenge(request: TwoFaChallengeRequest, context: RequestContextMeta): Promise<MPINAuthData> {
+  async createChallenge(request: TwoFaChallengeRequest, context: RequestContextMeta): Promise<TwoFaResult> {
     return await this.deviceAuthChallengeService.createChallenge({
       request,
       context,
@@ -125,7 +119,7 @@ export class MPINService {
     });
   }
 
-  async verifyChallenge(request: TwoFaVerifyRequest, context: RequestContextMeta): Promise<MPINAuthData> {
+  async verifyChallenge(request: TwoFaVerifyRequest, context: RequestContextMeta): Promise<TwoFaResult> {
     const verified = await this.deviceAuthChallengeService.verifyChallenge({
       request,
       context,
@@ -194,8 +188,8 @@ export class MPINService {
     };
   }
 
-  async resetDevice(userId: string, request: ResetMPINDeviceRequest, context: RequestContextMeta): Promise<MPINAuthData> {
-    await this.revokeActiveDeviceForUser(userId, context.deviceID, 'mpin_reset');
+  async resetDevice(userId: string, request: ResetMPINDeviceRequest, context: RequestContextMeta): Promise<TwoFaResult> {
+    await this.revokeActiveDeviceForUser(userId, context.deviceID!, 'mpin_reset');
     return await this.registerDevice(userId, request, context);
   }
 
@@ -204,7 +198,7 @@ export class MPINService {
     sessionId: string,
     request: RevokeMPINDeviceRequest,
     context: RequestContextMeta
-  ): Promise<MPINAuthData> {
+  ): Promise<TwoFaResult> {
     const devices = await this.userDeviceRepository.findActiveByUserId(userId);
     const targetDevices = request.publicKeyId ? devices.filter((device) => device.id === request.publicKeyId) : devices;
 
@@ -243,29 +237,6 @@ export class MPINService {
       user: {
         userId,
       },
-    };
-  }
-
-  private validateUserCanUseMPIN(user: { blocked: boolean; resetPassword: boolean }): MPINAuthData {
-    if (user.blocked) {
-      return {
-        success: false,
-        message: 'user account blocked',
-        errorType: TwoFaErrorType.USER_BLOCKED,
-      };
-    }
-
-    if (user.resetPassword) {
-      return {
-        success: false,
-        message: 'password reset required',
-        errorType: TwoFaErrorType.PASSWORD_RESET_REQUIRED,
-      };
-    }
-
-    return {
-      success: true,
-      message: 'user can use mpin',
     };
   }
 

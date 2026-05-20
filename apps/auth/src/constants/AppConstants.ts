@@ -1,13 +1,12 @@
 export const PRODUCTION = 'production';
 export const DEVELOPMENT = 'development';
-export const nodeEnv = process.env.NODE_ENV;
 
 export const OTP_RATE_LIMIT_THRESHOLD = 3;
 export const OTP_RATE_LIMIT_WINDOW_SECONDS = 3600;
 export const OTP_REQUEST_INTERVAL_MS = 30000;
 export const OTP_EXPIRY_SECONDS = 300;
 export const OTP_MAX_RESEND_ATTEMPTS = 3;
-export const REQUEST_ID_EXPIRY_SECONDS = 300;
+export const REQUEST_ID_EXPIRY_SECONDS = 900;
 export const MPIN_MIN_LENGTH = Number(process.env.MPIN_MIN_LENGTH ?? 4);
 export const MPIN_MAX_LENGTH = Number(process.env.MPIN_MAX_LENGTH ?? 6);
 export const MPIN_MAX_FAILED_ATTEMPTS = Number(process.env.MPIN_MAX_FAILED_ATTEMPTS ?? 5);
@@ -17,7 +16,7 @@ export const MPIN_CHALLENGE_EXPIRY_SECONDS = Number(process.env.MPIN_CHALLENGE_E
 export const JWT_ISSUER = process.env.JWT_ISSUER ?? 'pehchan-auth';
 export const JWT_AUDIENCE = process.env.JWT_AUDIENCE ?? 'pehchan-clients';
 export const ACCESS_TOKEN_EXPIRY = process.env.ACCESS_TOKEN_EXPIRY ?? '900';
-export const MPIN_SETUP_TOKEN_EXPIRY_SECONDS = Number(process.env.MPIN_SETUP_TOKEN_EXPIRY_SECONDS ?? 60 * 10);
+export const LOGIN_TOKEN_EXPIRY_SECONDS = 7 * 24 * 60 * 60; // 7 days in seconds
 export const REFRESH_TOKEN_EXPIRY = process.env.REFRESH_TOKEN_EXPIRY ?? '30d';
 export const SESSION_TTL_SECONDS = Number(process.env.SESSION_TTL_SECONDS ?? 60 * 60 * 24 * 30);
 export const ACCESS_TOKEN_EXPIRY_SECONDS = Number(process.env.ACCESS_TOKEN_EXPIRY_SECONDS ?? 60 * 15);

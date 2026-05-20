@@ -1,15 +1,6 @@
-/*
- *   created by mohdwaseem
- *   created on 01/04/26
- *   Time: 1:16pm
- *   To change this template use File | Settings | File and Code Templates.
- */
-
 import { DataSourceOptions } from 'typeorm';
-import { DEVELOPMENT, nodeEnv, PRODUCTION } from './constants/AppConstants';
-import dotenv from 'dotenv';
-
-dotenv.config({ path: `.env.${process.env.NODE_ENV}` });
+import { DEVELOPMENT, PRODUCTION } from './constants/AppConstants';
+import 'dotenv/config';
 
 // Validate required environment variables
 const requiredVars = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASS', 'DB_NAME'];
@@ -18,6 +9,7 @@ if (missing.length > 0) {
   console.error(`Missing required environment variables: ${missing.join(', ')}`);
   process.exit(1);
 }
+const nodeEnv = process.env.NODE_ENV;
 
 export const DATABASE_CONNECTIONS = [
   {

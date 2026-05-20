@@ -6,7 +6,7 @@ import {
   ACCESS_TOKEN_EXPIRY_SECONDS,
   JWT_AUDIENCE,
   JWT_ISSUER,
-  MPIN_SETUP_TOKEN_EXPIRY_SECONDS,
+  LOGIN_TOKEN_EXPIRY_SECONDS,
   REFRESH_TOKEN_EXPIRY,
   REFRESH_TOKEN_TTL_SECONDS,
 } from '../constants/AppConstants';
@@ -52,19 +52,31 @@ export class TokenService {
     };
   }
 
-  createMPINSetupToken(userId: string, deviceFingerprintHash: string): { token: string; expiresIn: number } {
+  createLoginToken(userId: string): { token: string } {
     const token = this.jwt.generateRefreshToken(
       {
-        sub: userId,
-        dfp: deviceFingerprintHash,
-        type: JWTPayloadType.MPIN_SETUP,
+        userId,
+        IssuedAt: Date.now(),
+        ExpiresAt: Date.now() + LOGIN_TOKEN_EXPIRY_SECONDS * 1000,
       },
-      `${MPIN_SETUP_TOKEN_EXPIRY_SECONDS}s`
+      `${LOGIN_TOKEN_EXPIRY_SECONDS}s`
     );
 
     return {
       token,
-      expiresIn: MPIN_SETUP_TOKEN_EXPIRY_SECONDS,
+    };
+  }
+
+  createMPINSetupToken(userId: string, deviceFingerprintHash: string): { token: string; expiresIn: number } {
+    const token = this.jwt.generateToken({
+      sub: userId,
+      dfp: deviceFingerprintHash,
+      type: JWTPayloadType.MPIN_SETUP,
+    });
+
+    return {
+      token,
+      expiresIn: ACCESS_TOKEN_EXPIRY_SECONDS,
     };
   }
 

@@ -44,11 +44,11 @@ export class DeviceFingerprintService {
 
   private normalizeDeviceMetadata(device: MobileDeviceMetadata): MobileDeviceMetadata {
     return {
-      deviceID: device.deviceID.trim(),
-      deviceType: device.deviceType.trim().toLowerCase() as MobileDeviceType,
-      deviceModel: device.deviceModel.trim().toLowerCase(),
-      osVersion: device.osVersion.trim().toLowerCase(),
-      appVersion: device.appVersion.trim(),
+      deviceID: device.deviceID?.trim(),
+      deviceType: device.deviceType?.trim().toLowerCase() as MobileDeviceType,
+      deviceModel: device.deviceModel?.trim().toLowerCase(),
+      osVersion: device.osVersion?.trim().toLowerCase(),
+      appVersion: device.appVersion?.trim(),
     };
   }
 

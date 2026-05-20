@@ -1,27 +1,30 @@
 import { JsonController, Get, Post, HttpCode, Body, Res, UseBefore, Req, HeaderParam } from 'routing-controllers';
+import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 import { Service, Inject } from 'typedi';
+import {
+  HEALTH_CHECK_OPENAPI,
+  SEND_OTP_OPENAPI,
+  RESEND_OTP_OPENAPI,
+  VERIFY_OTP_OPENAPI,
+  REGISTER_MPIN_OPENAPI,
+  MPIN_CHALLENGE_OPENAPI,
+  VERIFY_MPIN_OPENAPI,
+  ENABLE_BIOMETRIC_OPENAPI,
+  BIOMETRIC_CHALLENGE_OPENAPI,
+  VERIFY_BIOMETRIC_OPENAPI,
+  RESET_MPIN_OPENAPI,
+  REVOKE_MPIN_OPENAPI,
+  REFRESH_TOKEN_OPENAPI,
+  VERIFY_TOKEN_OPENAPI,
+  LOGOUT_OPENAPI,
+} from '../docs/auth-swagger';
 import { Request, Response } from 'express';
 import { RateLimitError } from '../classes/RateLimitError';
 import { AuthService } from '../services/AuthService';
 import { BiometricService } from '../services/BiometricService';
 import { DeviceFingerprintService } from '../services/DeviceFingerprintService';
 import { MPINService } from '../services/MPINService';
-import {
-  SendOTPRequest,
-  OTPErrorType,
-  ResendLoginOTPRequest,
-  VerifyLoginOTPRequest,
-  RefreshTokenRequest,
-  CreateUserRequest,
-  CreateUserErrorType,
-  EnableBiometricRequest,
-  TwoFaErrorType,
-  TwoFaChallengeRequest,
-  TwoFaVerifyRequest,
-  RegisterMPINDeviceRequest,
-  ResetMPINDeviceRequest,
-  RevokeMPINDeviceRequest,
-} from '../interfaces/AuthModel';
+import { OTPErrorType, TwoFaErrorType } from '../interfaces/AuthModel';
 import {
   validateRefreshTokenRequest,
   validateEnableBiometricRequest,
@@ -34,11 +37,39 @@ import {
   validateRevokeMPINDeviceRequest,
   validateSendOTPRequest,
   validateVerifyLoginOTPRequest,
-  validateCreateUserRequest,
 } from '../middlewares/AuthValidationMiddleware';
 import { authenticateSetupRequest, authenticateRequest } from '../middlewares/AuthTokenMiddleware';
 import { SESSION_HEADER_NAME } from '../constants/AppConstants';
 import { AuthenticatedRequestContext } from '../interfaces/SessionModel';
+import {
+  SendOTPBody,
+  ResendOTPBody,
+  VerifyOTPBody,
+  RegisterMPINBody,
+  MPINChallengeBody,
+  MPINVerifyBody,
+  EnableBiometricBody,
+  ResetMPINBody,
+  RevokeMPINBody,
+  RefreshTokenBody,
+  // Response DTOs
+  HealthResponse,
+  OTPSentResponse,
+  OTPResentResponse,
+  OTPVerifyResponse,
+  MPINRegisterResponse,
+  ChallengeResponse,
+  FullAuthResponse,
+  BiometricEnableResponse,
+  MPINResetResponse,
+  MPINRevokeResponse,
+  VerifyTokenResponse,
+  SimpleSuccessResponse,
+  ErrorResponse,
+  BlockedErrorResponse,
+  LockedErrorResponse,
+  InvalidSignatureErrorResponse,
+} from '../dto/auth.dto';
 
 @Service()
 @JsonController()
@@ -56,6 +87,8 @@ export class AuthController {
   private deviceFingerprintService!: DeviceFingerprintService;
 
   @Get('/health')
+  @OpenAPI(HEALTH_CHECK_OPENAPI)
+  @ResponseSchema(HealthResponse, { description: 'Service is healthy' })
   public async healthCheck(): Promise<any> {
     return {
       success: true,
@@ -64,10 +97,16 @@ export class AuthController {
     };
   }
 
-  @Post('/send-otp')
+  @Post('/login')
   @HttpCode(200)
   @UseBefore(validateSendOTPRequest)
-  public async sendOTP(@Body() sendOTPRequest: SendOTPRequest, @Res() res: Response): Promise<any> {
+  @OpenAPI(SEND_OTP_OPENAPI)
+  @ResponseSchema(OTPSentResponse, { description: 'OTP sent successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid request or unknown error' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked' })
+  @ResponseSchema(ErrorResponse, { statusCode: 425, description: 'OTP request too early — previous OTP still valid' })
+  @ResponseSchema(ErrorResponse, { statusCode: 429, description: 'Rate limit exceeded' })
+  public async sendOTP(@Body() sendOTPRequest: SendOTPBody, @Res() res: Response): Promise<any> {
     const logger = console;
 
     try {
@@ -108,9 +147,17 @@ export class AuthController {
 
   @Post('/resend-otp')
   @HttpCode(200)
-  @UseBefore(validateMobileDeviceHeaders)
+  // @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(validateRequestId)
-  public async resendLoginOTP(@Body() resendRequest: ResendLoginOTPRequest, @Req() req: Request, @Res() res: Response): Promise<any> {
+  @OpenAPI(RESEND_OTP_OPENAPI)
+  @ResponseSchema(OTPResentResponse, { description: 'OTP resent successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid request or request expired' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked' })
+  @ResponseSchema(ErrorResponse, { statusCode: 401, description: 'Device fingerprint mismatch' })
+  @ResponseSchema(ErrorResponse, { statusCode: 422, description: 'OTP request expired' })
+  @ResponseSchema(ErrorResponse, { statusCode: 425, description: 'OTP request too early' })
+  @ResponseSchema(ErrorResponse, { statusCode: 429, description: 'Rate limit exceeded' })
+  public async resendLoginOTP(@Body() resendRequest: ResendOTPBody, @Req() req: Request, @Res() res: Response): Promise<any> {
     const logger = console;
 
     try {
@@ -135,15 +182,6 @@ export class AuthController {
         }
       }
 
-      if (result.twoFaPreference) {
-        return res.status(200).json({
-          success: true,
-          requestId: result.requestId,
-          twoFaPreference: result.twoFaPreference,
-          user: result.user,
-        });
-      }
-
       return res.status(200).json({
         success: true,
         message: result.message,
@@ -163,13 +201,18 @@ export class AuthController {
 
   @Post('/verify-otp')
   @HttpCode(200)
-  @UseBefore(validateMobileDeviceHeaders)
+  // @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(validateVerifyLoginOTPRequest)
-  public async verifyLoginOTP(@Body() verifyRequest: VerifyLoginOTPRequest, @Req() req: Request, @Res() res: Response): Promise<any> {
+  @OpenAPI(VERIFY_OTP_OPENAPI)
+  @ResponseSchema(OTPVerifyResponse, { description: 'OTP verified — setup token issued' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid or expired OTP / request' })
+  @ResponseSchema(ErrorResponse, { statusCode: 401, description: 'Device fingerprint mismatch' })
+  @ResponseSchema(ErrorResponse, { statusCode: 422, description: 'OTP request expired' })
+  public async verifyLoginOTP(@Body() verifyRequest: VerifyOTPBody, @Req() _req: Request, @Res() res: Response): Promise<any> {
     const logger = console;
 
     try {
-      const result = await this.authService.verifyLoginOTP(verifyRequest, this.deviceFingerprintService.createFromHeaders(req));
+      const result = await this.authService.verifyLoginOTP(verifyRequest);
 
       if (!result.success) {
         switch (result.errorType) {
@@ -179,10 +222,6 @@ export class AuthController {
             return res.status(422).json({ message: result.message });
           case OTPErrorType.USER_NOT_FOUND:
             return res.status(400).json({ message: result.message });
-          case OTPErrorType.USER_BLOCKED:
-            return res.status(403).json({ message: result.message, isBlocked: result.isBlocked ?? true });
-          case OTPErrorType.PASSWORD_RESET_REQUIRED:
-            return res.status(400).json({ message: result.message, resetRequired: result.resetRequired ?? true });
           case OTPErrorType.DEVICE_FINGERPRINT_MISMATCH:
             return res.status(401).json({ message: result.message });
           default:
@@ -193,10 +232,7 @@ export class AuthController {
       return res.status(200).json({
         success: true,
         message: result.message,
-        setupToken: result.setupToken,
-        setupExpiresIn: result.setupExpiresIn,
-        twoFaPreference: result.twoFaPreference,
-        user: result.user,
+        token: result.token,
       });
     } catch (error) {
       logger.error('Error verifying login OTP', { error });
@@ -209,11 +245,12 @@ export class AuthController {
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(authenticateSetupRequest)
   @UseBefore(validateRegisterMPINDeviceRequest)
-  public async registerMPINDevice(
-    @Body() registerRequest: RegisterMPINDeviceRequest,
-    @Req() req: Request,
-    @Res() res: Response
-  ): Promise<any> {
+  @OpenAPI(REGISTER_MPIN_OPENAPI)
+  @ResponseSchema(MPINRegisterResponse, { description: 'MPIN device registered successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid public key or device not found' })
+  @ResponseSchema(ErrorResponse, { statusCode: 401, description: 'Unauthorized — invalid or missing setup token' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked' })
+  public async registerMPINDevice(@Body() registerRequest: RegisterMPINBody, @Req() req: Request, @Res() res: Response): Promise<any> {
     const auth = (req as Request & { auth?: AuthenticatedRequestContext }).auth;
 
     if (!auth) {
@@ -244,11 +281,12 @@ export class AuthController {
   @HttpCode(200)
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(validateChallengeRequest)
-  public async createMPINChallenge(
-    @Body() challengeRequest: TwoFaChallengeRequest,
-    @Req() req: Request,
-    @Res() res: Response
-  ): Promise<any> {
+  @OpenAPI(MPIN_CHALLENGE_OPENAPI)
+  @ResponseSchema(ChallengeResponse, { description: 'Challenge created successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Device not registered or invalid request' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked' })
+  @ResponseSchema(LockedErrorResponse, { statusCode: 423, description: 'Device is locked' })
+  public async createMPINChallenge(@Body() challengeRequest: MPINChallengeBody, @Req() req: Request, @Res() res: Response): Promise<any> {
     const logger = console;
 
     try {
@@ -274,7 +312,14 @@ export class AuthController {
   @HttpCode(200)
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(validateAuthVerifyRequest)
-  public async verifyMPINChallenge(@Body() verifyRequest: TwoFaVerifyRequest, @Req() req: Request, @Res() res: Response): Promise<any> {
+  @OpenAPI(VERIFY_MPIN_OPENAPI)
+  @ResponseSchema(FullAuthResponse, { description: 'Authentication successful — token set issued' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid public key or device not found' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked or biometric required' })
+  @ResponseSchema(InvalidSignatureErrorResponse, { statusCode: 401, description: 'Invalid signature' })
+  @ResponseSchema(LockedErrorResponse, { statusCode: 423, description: 'Device locked due to too many failures' })
+  @ResponseSchema(ErrorResponse, { statusCode: 422, description: 'Challenge expired or invalid' })
+  public async verifyMPINChallenge(@Body() verifyRequest: MPINVerifyBody, @Req() req: Request, @Res() res: Response): Promise<any> {
     const logger = console;
 
     try {
@@ -311,7 +356,12 @@ export class AuthController {
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(authenticateSetupRequest)
   @UseBefore(validateEnableBiometricRequest)
-  public async enableBiometric(@Body() enableRequest: EnableBiometricRequest, @Req() req: Request, @Res() res: Response): Promise<any> {
+  @OpenAPI(ENABLE_BIOMETRIC_OPENAPI)
+  @ResponseSchema(BiometricEnableResponse, { description: 'Biometric enabled successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid request or public key' })
+  @ResponseSchema(ErrorResponse, { statusCode: 401, description: 'Unauthorized — invalid or missing setup token' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked' })
+  public async enableBiometric(@Body() enableRequest: EnableBiometricBody, @Req() req: Request, @Res() res: Response): Promise<any> {
     const auth = (req as Request & { auth?: AuthenticatedRequestContext }).auth;
 
     if (!auth) {
@@ -341,8 +391,13 @@ export class AuthController {
   @HttpCode(200)
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(validateChallengeRequest)
+  @OpenAPI(BIOMETRIC_CHALLENGE_OPENAPI)
+  @ResponseSchema(ChallengeResponse, { description: 'Challenge created successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Device not registered or biometric not enabled' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked' })
+  @ResponseSchema(LockedErrorResponse, { statusCode: 423, description: 'Device is locked' })
   public async createBiometricChallenge(
-    @Body() challengeRequest: TwoFaChallengeRequest,
+    @Body() challengeRequest: MPINChallengeBody,
     @Req() req: Request,
     @Res() res: Response
   ): Promise<any> {
@@ -364,11 +419,14 @@ export class AuthController {
   @HttpCode(200)
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(validateAuthVerifyRequest)
-  public async verifyBiometricChallenge(
-    @Body() verifyRequest: TwoFaVerifyRequest,
-    @Req() req: Request,
-    @Res() res: Response
-  ): Promise<any> {
+  @OpenAPI(VERIFY_BIOMETRIC_OPENAPI)
+  @ResponseSchema(FullAuthResponse, { description: 'Authentication successful — token set issued' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Device not registered or invalid request' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked' })
+  @ResponseSchema(InvalidSignatureErrorResponse, { statusCode: 401, description: 'Invalid biometric signature' })
+  @ResponseSchema(LockedErrorResponse, { statusCode: 423, description: 'Device locked due to too many failures' })
+  @ResponseSchema(ErrorResponse, { statusCode: 422, description: 'Challenge expired or invalid' })
+  public async verifyBiometricChallenge(@Body() verifyRequest: MPINVerifyBody, @Req() req: Request, @Res() res: Response): Promise<any> {
     const result = await this.biometricService.verifyChallenge(verifyRequest, this.deviceFingerprintService.createFromHeaders(req));
 
     if (!result.success) {
@@ -396,7 +454,12 @@ export class AuthController {
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(authenticateRequest)
   @UseBefore(validateResetMPINDeviceRequest)
-  public async resetMPINDevice(@Body() resetRequest: ResetMPINDeviceRequest, @Req() req: Request, @Res() res: Response): Promise<any> {
+  @OpenAPI(RESET_MPIN_OPENAPI)
+  @ResponseSchema(MPINResetResponse, { description: 'MPIN device reset successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid public key or device not found' })
+  @ResponseSchema(ErrorResponse, { statusCode: 401, description: 'Unauthorized — invalid or missing auth token' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked' })
+  public async resetMPINDevice(@Body() resetRequest: ResetMPINBody, @Req() req: Request, @Res() res: Response): Promise<any> {
     const auth = (req as Request & { auth?: AuthenticatedRequestContext }).auth;
 
     if (!auth) {
@@ -422,7 +485,12 @@ export class AuthController {
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(authenticateRequest)
   @UseBefore(validateRevokeMPINDeviceRequest)
-  public async revokeMPINDevice(@Body() revokeRequest: RevokeMPINDeviceRequest, @Req() req: Request, @Res() res: Response): Promise<any> {
+  @OpenAPI(REVOKE_MPIN_OPENAPI)
+  @ResponseSchema(MPINRevokeResponse, { description: 'MPIN device revoked successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Device not found' })
+  @ResponseSchema(ErrorResponse, { statusCode: 401, description: 'Unauthorized — invalid or missing auth token' })
+  @ResponseSchema(BlockedErrorResponse, { statusCode: 403, description: 'User is blocked' })
+  public async revokeMPINDevice(@Body() revokeRequest: RevokeMPINBody, @Req() req: Request, @Res() res: Response): Promise<any> {
     const auth = (req as Request & { auth?: AuthenticatedRequestContext }).auth;
 
     if (!auth) {
@@ -451,8 +519,12 @@ export class AuthController {
   @HttpCode(200)
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(validateRefreshTokenRequest)
+  @OpenAPI(REFRESH_TOKEN_OPENAPI)
+  @ResponseSchema(FullAuthResponse, { description: 'New token set issued' })
+  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Session token missing or invalid request' })
+  @ResponseSchema(ErrorResponse, { statusCode: 401, description: 'Refresh token invalid or expired' })
   public async refreshToken(
-    @Body() refreshRequest: RefreshTokenRequest,
+    @Body() refreshRequest: RefreshTokenBody,
     @HeaderParam(SESSION_HEADER_NAME) sessionToken: string,
     @Req() req: Request,
     @Res() res: Response
@@ -480,6 +552,9 @@ export class AuthController {
   @HttpCode(200)
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(authenticateRequest)
+  @OpenAPI(VERIFY_TOKEN_OPENAPI)
+  @ResponseSchema(VerifyTokenResponse, { description: 'Token is valid — session context returned' })
+  @ResponseSchema(ErrorResponse, { statusCode: 401, description: 'Token invalid or expired' })
   public async verifyToken(@Req() req: Request, @Res() res: Response): Promise<any> {
     const auth = (req as Request & { auth?: AuthenticatedRequestContext }).auth;
 
@@ -501,6 +576,9 @@ export class AuthController {
   @HttpCode(200)
   @UseBefore(validateMobileDeviceHeaders)
   @UseBefore(authenticateRequest)
+  @OpenAPI(LOGOUT_OPENAPI)
+  @ResponseSchema(SimpleSuccessResponse, { description: 'Logged out successfully' })
+  @ResponseSchema(ErrorResponse, { statusCode: 401, description: 'Unauthorized — invalid or missing auth token' })
   public async logout(@Req() req: Request, @Res() res: Response): Promise<any> {
     const auth = (req as Request & { auth?: AuthenticatedRequestContext }).auth;
 
@@ -514,40 +592,6 @@ export class AuthController {
       success: true,
       message: 'logged out successfully',
     });
-  }
-
-  @Post('/create-user')
-  @HttpCode(201)
-  @UseBefore(validateCreateUserRequest)
-  public async createUser(@Body() createUserRequest: CreateUserRequest, @Res() res: Response): Promise<any> {
-    const logger = console;
-
-    try {
-      const result = await this.authService.createUser(createUserRequest.mobileNumber, createUserRequest.email);
-
-      if (!result.success) {
-        switch (result.errorType) {
-          case CreateUserErrorType.USER_ALREADY_EXISTS:
-            return res.status(400).json({ message: result.message });
-          case CreateUserErrorType.ERROR_CREATING_USER:
-            return res.status(422).json({ message: result.message });
-          default:
-            return res.status(400).json({ message: result.message });
-        }
-      }
-
-      return res.status(201).json({
-        success: true,
-        message: result.message,
-        user: result.user,
-      });
-    } catch (error) {
-      logger.error('Error creating user', { error });
-      return res.status(500).json({
-        success: false,
-        message: 'error creating user',
-      });
-    }
   }
 
   private send2FAError(

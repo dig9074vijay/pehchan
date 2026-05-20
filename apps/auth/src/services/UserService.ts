@@ -1,30 +1,25 @@
-import { Service } from 'typedi';
-import { AuthRepository } from '../repository/AuthRepository';
+import { Service, Inject } from 'typedi';
+import { UserRepository } from '../repository/UserRepository';
 import { User } from '../entity/User';
+import { UserDetailsResponse } from '../dto/auth.dto';
 
 @Service()
 export class UserService {
-  constructor(private authRepository: AuthRepository) {}
+  @Inject()
+  private userRepository!: UserRepository;
 
-  async getUserByMobileNumber(mobileNumber: string): Promise<User | null> {
-    return await this.authRepository.findByMobileNumber(mobileNumber);
-  }
-
-  async getUserById(userId: string): Promise<User | null> {
-    return await this.authRepository.findById(userId);
-  }
-
-  async createUser(mobileNumber: string, email?: string): Promise<User> {
-    const user = await this.authRepository.create({
-      mobileNumber,
-      email: email,
-      blocked: false,
-      resetPassword: false,
-    });
-    return user;
-  }
-
-  async saveUser(user: User): Promise<User> {
-    return await this.authRepository.save(user);
+  async getUserById(userId: string): Promise<UserDetailsResponse | null> {
+    const user: User | null = await this.userRepository.findById(userId);
+    if (!user) {
+      return null;
+    }
+    return {
+      userId: user.userId,
+      name: user.name ?? null,
+      mobileNumber: user.mobileNumber,
+      email: user.email ?? null,
+      UCC: user.UCC ?? null,
+      pan: user.pan ?? null,
+    };
   }
 }

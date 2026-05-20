@@ -6,11 +6,13 @@ import { Container } from 'typedi';
 import http from 'http';
 import process from 'process';
 import swaggerUi from 'swagger-ui-express';
-import { swaggerSpec } from './config/swagger';
+import { generateSwaggerSpec } from './config/swagger';
 import { RateLimitErrorHandler } from './middlewares/RateLimitErrorHandler';
 import { ORMConnectionManager } from './manager/ORMConnectionManager';
 import { DATABASE_CONNECTIONS } from './ORMConfig';
 import { AuthController } from './controllers/AuthController';
+import { InternalController } from './controllers/InternalController';
+import { AppConfigController } from './controllers/AppConfigController';
 import { RedisService } from './services/RedisService';
 
 /** public facing apis should be registered on this port */
@@ -21,20 +23,6 @@ export class ApplicationServer {
 
     app.use(express.json());
     app.use(express.urlencoded({ extended: true }));
-
-    // Swagger UI setup
-    app.use(
-      '/api-docs',
-      swaggerUi.serve,
-      swaggerUi.setup(swaggerSpec, {
-        customCss: '.swagger-ui .topbar { display: none } body { min-width: 1200px !important; }',
-        customSiteTitle: 'Pehchan Auth API Documentation',
-      })
-    );
-    app.get('/api-docs.json', (_req, res) => {
-      res.setHeader('Content-Type', 'application/json');
-      res.send(swaggerSpec);
-    });
 
     useContainer(Container);
 
@@ -50,9 +38,27 @@ export class ApplicationServer {
         credentials: true,
       },
       routePrefix: '/auth',
-      controllers: [AuthController],
+      controllers: [AuthController, InternalController, AppConfigController],
       middlewares: [RateLimitErrorHandler],
       defaultErrorHandler: false,
+      validation: true,
+    });
+
+    // Generate swagger spec AFTER controllers are registered
+    const swaggerSpec = generateSwaggerSpec();
+
+    // Swagger UI setup
+    app.use(
+      '/api-docs',
+      swaggerUi.serve,
+      swaggerUi.setup(swaggerSpec, {
+        customCss: '.swagger-ui .topbar { display: none } body { min-width: 1200px !important; }',
+        customSiteTitle: 'Pehchan Auth API Documentation',
+      })
+    );
+    app.get('/api-docs.json', (_req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.send(swaggerSpec);
     });
 
     const appPort = process.env.APP_PORT || 3000;

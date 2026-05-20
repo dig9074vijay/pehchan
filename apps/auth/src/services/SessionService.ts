@@ -90,7 +90,7 @@ export class SessionService {
     this.ensureMobileDeviceMatch(session, context);
 
     session.lastActivityAt = new Date();
-    session.appVersion = context.appVersion;
+    session.appVersion = context.appVersion!;
     session.ipAddress = context.ipAddress ?? session.ipAddress;
     session.userAgent = context.userAgent ?? session.userAgent;
     await this.authSessionRepository.save(session);
@@ -139,7 +139,7 @@ export class SessionService {
     session.currentRefreshId = nextRefreshId;
     session.lastRefreshedAt = new Date();
     session.lastActivityAt = new Date();
-    session.appVersion = context.appVersion;
+    session.appVersion = context.appVersion!;
     session.ipAddress = context.ipAddress ?? session.ipAddress;
     session.userAgent = context.userAgent ?? session.userAgent;
 

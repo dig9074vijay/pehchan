@@ -1,10 +1,3 @@
-/*
- *   created by mohdwaseem
- *   created on 01/04/26
- *   Time: 1:16pm
- *   To change this template use File | Settings | File and Code Templates.
- */
-
 import { DataSourceOptions } from 'typeorm';
 import { DEVELOPMENT, nodeEnv, PRODUCTION } from './constants/AppConstants';
 import 'dotenv/config';

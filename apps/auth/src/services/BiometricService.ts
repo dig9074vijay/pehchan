@@ -1,7 +1,8 @@
 import { Inject, Service } from 'typedi';
 import { AuditEventStatus } from '../entity/AuditLog';
 import { LocalAuthMethod, UserDeviceStatus } from '../enum/AuthEnum';
-import { EnableBiometricRequest, MPINAuthData, TwoFaChallengeRequest, TwoFaErrorType, TwoFaVerifyRequest } from '../interfaces/AuthModel';
+import { EnableBiometricRequest, TwoFaChallengeRequest, TwoFaErrorType, TwoFaVerifyRequest } from '../interfaces/AuthModel';
+import { TwoFaResult } from '../dto/auth.dto';
 import { RequestContextMeta } from '../interfaces/SessionModel';
 import { UserDeviceRepository } from '../repository/UserDeviceRepository';
 import { AuditLogService } from './AuditLogService';
@@ -22,7 +23,7 @@ export class BiometricService {
   @Inject()
   private auditLogService!: AuditLogService;
 
-  async enableBiometric(userId: string, request: EnableBiometricRequest, context: RequestContextMeta): Promise<MPINAuthData> {
+  async enableBiometric(userId: string, request: EnableBiometricRequest, context: RequestContextMeta): Promise<TwoFaResult> {
     const device = await this.userDeviceRepository.findById(request.publicKeyId);
     if (!device || device.userId !== userId || device.deviceId !== context.deviceID || device.status !== UserDeviceStatus.ACTIVE) {
       return {
@@ -64,7 +65,7 @@ export class BiometricService {
     };
   }
 
-  async createChallenge(request: TwoFaChallengeRequest, context: RequestContextMeta): Promise<MPINAuthData> {
+  async createChallenge(request: TwoFaChallengeRequest, context: RequestContextMeta): Promise<TwoFaResult> {
     return await this.deviceAuthChallengeService.createChallenge({
       request,
       context,
@@ -74,7 +75,7 @@ export class BiometricService {
     });
   }
 
-  async verifyChallenge(request: TwoFaVerifyRequest, context: RequestContextMeta): Promise<MPINAuthData> {
+  async verifyChallenge(request: TwoFaVerifyRequest, context: RequestContextMeta): Promise<TwoFaResult> {
     const verified = await this.deviceAuthChallengeService.verifyChallenge({
       request,
       context,

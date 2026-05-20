@@ -17,14 +17,23 @@ export class RedisClientManager {
   }
 
   public createNewClient(key: string, opts?: any) {
-    const client: Redis | Cluster = new Redis({
-      host: opts?.redisHost ?? process.env.REDIS_HOST!,
-      port: opts?.redisPort ?? Number(process.env.REDIS_PORT!),
-      username: opts?.redisUserName ?? process.env.REDIS_USERNAME,
-      password: opts?.redisPassword ?? process.env.REDIS_PASSWORD,
-      maxRetriesPerRequest: opts?.maxRetriesPerRequest,
-      enableReadyCheck: opts?.enableReadyCheck,
-    });
+    const redisHost = opts?.redisHost ?? process.env.REDIS_HOST!;
+    const isUrl = redisHost?.startsWith('redis://') || redisHost?.startsWith('rediss://');
+
+    const client: Redis | Cluster = isUrl
+      ? new Redis(redisHost, {
+          maxRetriesPerRequest: opts?.maxRetriesPerRequest,
+          enableReadyCheck: opts?.enableReadyCheck,
+        })
+      : new Redis({
+          host: redisHost,
+          port: opts?.redisPort ?? Number(process.env.REDIS_PORT!),
+          username: opts?.redisUserName ?? process.env.REDIS_USERNAME,
+          password: opts?.redisPassword ?? process.env.REDIS_PASSWORD,
+          maxRetriesPerRequest: opts?.maxRetriesPerRequest,
+          enableReadyCheck: opts?.enableReadyCheck,
+        });
+
     this.handleEvents(client, key);
     this.redisClientPool.set(key, client);
     return client;
