@@ -52,7 +52,7 @@ export const LAUNCH_CONFIG: LaunchConfigResponse = {
           subHeading: {
             text: 'Sent to ',
             editData: {
-              logo: 'https://assets-stg.zoworld.app/zo-backoffice/file-uploads/assets/test/test-upload/edit_1779263054976.png',
+              logo: 'https://assets.zoworld.app/zo-backoffice/file-uploads/assets/test/test-upload/edit_1779340592746.png',
               text: 'Edit',
             },
           },
@@ -90,7 +90,7 @@ export const LAUNCH_CONFIG: LaunchConfigResponse = {
 };
 
 export const SPLASH_CONFIG: SplashConfigResponse = {
-  mainImageUrl: 'https://assets-stg.zoworld.app/zo-backoffice/file-uploads/assets/test/test-upload/finance_splash_1779262979112.png',
+  mainImageUrl: 'https://assets.zoworld.app/zo-backoffice/file-uploads/assets/test/test-upload/finance_splash_1779339877466.png',
   logoUrl: 'https://img.vinzo.in/winzo-backoffice/file-uploads/baazi_icons/Splash%20Winzo%20logo-1767864099369.png',
   lottieUrl: null,
   timeDurationInMillis: 500,
