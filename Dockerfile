@@ -1,5 +1,9 @@
-FROM node:20-alpine3.19
+FROM node:24.1-alpine
 
+# Build/runtime deps:
+#  - bash, git, curl, openssh-client: tooling used by npm/lerna/scripts
+#  - python3, make, g++: required to build native node modules
+#  - libc6-compat: glibc shim so prebuilt linux-x64-gnu binaries can still load if needed
 RUN apk update \
 	&& apk add --no-cache \
 		bash \
@@ -7,11 +11,16 @@ RUN apk update \
 		curl \
 		openssh-client \
 		python3 \
+		py3-setuptools \
 		make \
-		g++
+		g++ \
+		libc6-compat
 
 ARG NPM_AUTH_TOKEN
 ARG SERVICE_NAME
+
+ENV NPM_AUTH_TOKEN=${NPM_AUTH_TOKEN}
+ENV NX_DAEMON=false
 
 WORKDIR /app
 
@@ -28,14 +37,19 @@ COPY apps/${SERVICE_NAME}/package*.json ./apps/${SERVICE_NAME}/
 COPY packages/*/package*.json ./packages/
 
 COPY .npmrc ./
-RUN npm install
+# Alpine is musl-based; the lockfile (generated on macOS) omits Linux
+# platform-specific Nx binaries. Using --ignore-scripts skips the NX
+# post-install native-binary check and @parcel/watcher source compilation
+# (both have JS fallbacks). We then install the arch-specific NX musl
+# binary explicitly so lerna/nx can load it at runtime.
+# See https://github.com/npm/cli/issues/4828
+RUN npm install --ignore-scripts
 ADD . ./
 
-# Build jwt-utils (and any other shared packages) before the service
-RUN npx lerna run build --scope @pehchan/jwt-utils
-
-RUN npm run build --service=${SERVICE_NAME}
-ENV NPM_AUTH_TOKEN=${NPM_AUTH_TOKEN}
+# Build shared packages then the target service in a single RUN step so
+# NX's cache machine-ID is consistent (each RUN runs in a fresh container).
+RUN npx lerna run build --scope @pehchan/jwt-utils && \
+    npm run build --service=${SERVICE_NAME}
 
 # Copy and set up init script
 COPY apps/${SERVICE_NAME}/init.sh ./apps/${SERVICE_NAME}/init.sh

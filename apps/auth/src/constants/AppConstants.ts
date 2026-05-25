@@ -1,0 +1,34 @@
+export const PRODUCTION = 'production';
+export const DEVELOPMENT = 'development';
+
+export const OTP_RATE_LIMIT_THRESHOLD = 3;
+export const OTP_RATE_LIMIT_WINDOW_SECONDS = 3600;
+export const OTP_REQUEST_INTERVAL_MS = 30000;
+export const OTP_EXPIRY_SECONDS = 300;
+export const OTP_MAX_RESEND_ATTEMPTS = 3;
+export const REQUEST_ID_EXPIRY_SECONDS = 900;
+export const MPIN_MIN_LENGTH = Number(process.env.MPIN_MIN_LENGTH ?? 4);
+export const MPIN_MAX_LENGTH = Number(process.env.MPIN_MAX_LENGTH ?? 6);
+export const MPIN_MAX_FAILED_ATTEMPTS = Number(process.env.MPIN_MAX_FAILED_ATTEMPTS ?? 5);
+export const MPIN_LOCK_SECONDS = Number(process.env.MPIN_LOCK_SECONDS ?? 15 * 60);
+export const MPIN_CHALLENGE_EXPIRY_SECONDS = Number(process.env.MPIN_CHALLENGE_EXPIRY_SECONDS ?? 120);
+
+export const JWT_ISSUER = process.env.JWT_ISSUER ?? 'pehchan-auth';
+export const JWT_AUDIENCE = process.env.JWT_AUDIENCE ?? 'pehchan-clients';
+export const ACCESS_TOKEN_EXPIRY = process.env.ACCESS_TOKEN_EXPIRY ?? '900';
+export const LOGIN_TOKEN_EXPIRY_SECONDS = 7 * 24 * 60 * 60; // 7 days in seconds
+export const REFRESH_TOKEN_EXPIRY = process.env.REFRESH_TOKEN_EXPIRY ?? '30d';
+export const SESSION_TTL_SECONDS = Number(process.env.SESSION_TTL_SECONDS ?? 60 * 60 * 24 * 30);
+export const ACCESS_TOKEN_EXPIRY_SECONDS = Number(process.env.ACCESS_TOKEN_EXPIRY_SECONDS ?? 60 * 15);
+export const REFRESH_TOKEN_TTL_SECONDS = Number(process.env.REFRESH_TOKEN_TTL_SECONDS ?? 60 * 60 * 24 * 30);
+export const SESSION_CACHE_PREFIX = 'auth:session';
+export const OTP_RATE_LIMIT_PREFIX = 'otp:rate_limit';
+export const OTP_LAST_REQUEST_PREFIX = 'otp:last_request';
+export const USER_LOCK_PREFIX = 'lock:auth:login_otp';
+export const SESSION_HEADER_NAME = 'x-session-token';
+export const DEVICE_ID_HEADER_NAME = 'x-device-id';
+export const DEVICE_TYPE_HEADER_NAME = 'x-device-type';
+export const DEVICE_MODEL_HEADER_NAME = 'x-device-model';
+export const DEVICE_OS_VERSION_HEADER_NAME = 'x-os-version';
+export const APP_VERSION_HEADER_NAME = 'x-app-version';
+export const DEVICE_FINGERPRINT_SALT = process.env.DEVICE_FINGERPRINT_SALT ?? process.env.JWT_SECRET ?? 'change-me';

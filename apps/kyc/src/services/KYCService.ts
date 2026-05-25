@@ -1,4 +1,4 @@
-import JWTUtils from '../../../../packages/jwt-utils/dist/index';
+import { JWTUtils } from '@pehchan/jwt-utils';
 import { Inject, Service } from 'typedi';
 import { RateLimitError } from '../classes/RateLimitError';
 import { ApplicationService } from './ApplicationService';

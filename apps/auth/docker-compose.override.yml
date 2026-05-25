@@ -1,0 +1,35 @@
+# docker-compose.override.yml
+# This file is for LOCAL CUSTOMIZATION ONLY
+# It will automatically override settings in docker-compose.yml
+# 
+# To use custom settings:
+# 1. Uncomment the services you want to customize
+# 2. Modify the settings as needed
+# 3. Save the file and restart services: docker compose down && docker compose up -d
+#
+# Example customizations below:
+
+services: {}
+
+# Example overrides (uncomment and modify as needed):
+#
+# postgres:
+#   # Change to a different port if 5432 is already in use
+#   ports:
+#     - "5433:5432"
+#   
+#   # Increase memory limit
+#   # deploy:
+#   #   resources:
+#   #     limits:
+#   #       memory: 2G
+#   #     reservations:
+#   #       memory: 1G
+#
+# redis:
+#   # Change to a different port if 6379 is already in use
+#   ports:
+#     - "6380:6379"
+#   
+#   # Add persistent config
+#   # command: redis-server --appendonly yes --requirepass redis_password --maxmemory 256mb --maxmemory-policy allkeys-lru

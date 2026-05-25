@@ -68,5 +68,12 @@ test/types/index.js
 # compiled app
 dist
 
+# NX
+.nx
+
 *.env
+*.env.local
+*.env.development
+*.env.test
+*.env.production
 kyc-frontend/
