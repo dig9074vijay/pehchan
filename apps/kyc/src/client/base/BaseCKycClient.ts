@@ -1,5 +1,5 @@
 import axios, { type AxiosInstance } from 'axios';
-import type { ICKycClient } from '../../interfaces/CKycClient';
+import type { ICKycClient, CKycInitiateResult } from '../../interfaces/CKycClient';
 import type { CKycDownloadData, CKycStatusResponse } from '../../types/ckyc.types';
 import { HttpRequest } from '../../interfaces/HttpRequest';
 import { HttpMethod } from '../../enums/HttpEnums';
@@ -12,6 +12,7 @@ export interface CKycProviderConfig {
   endPoints: {
     checkStatus: string;
     download: string;
+    validateOtp: string;
   };
   /**
    * IMPORTANT: only static, non-changing values (base URL, API keys, Content-Type).
@@ -61,7 +62,7 @@ export abstract class BaseCKycClient implements ICKycClient {
   }
 
   // ---------------------------------------------------------------------------
-  // Step 1: CKYC status check
+  // Legacy: search-only check (used by getCKycData)
   // ---------------------------------------------------------------------------
 
   /** Mutate the pre-populated request with provider-specific body/headers. */
@@ -81,7 +82,25 @@ export abstract class BaseCKycClient implements ICKycClient {
   }
 
   // ---------------------------------------------------------------------------
-  // Step 2: CKYC download
+  // New two-step flow: initiate (search + trigger OTP) → validate OTP + download
+  // ---------------------------------------------------------------------------
+
+  /** Build POST /api/v1/start request with mobileNo (triggers OTP when record found). */
+  protected abstract buildInitiateCKycRequest(request: HttpRequest, applicationId: string, pan: string, mobile: string): HttpRequest;
+
+  /**
+   * Parse /api/v1/start response.
+   * Return { found: true, requestId } when OTP was triggered.
+   * Return { found: false } on 404.
+   * Throw on auth/server errors.
+   */
+  protected abstract parseInitiateCKycResponse(data: unknown): CKycInitiateResult;
+
+  /** Build POST /api/v1/validateOtpAndDownload request. */
+  protected abstract buildValidateOtpRequest(request: HttpRequest, applicationId: string, requestId: string, otp: string): HttpRequest;
+
+  // ---------------------------------------------------------------------------
+  // Legacy download (kept for getCKycData backward compat)
   // ---------------------------------------------------------------------------
 
   /** Mutate the pre-populated request for the download call. */
@@ -98,6 +117,42 @@ export abstract class BaseCKycClient implements ICKycClient {
   // ---------------------------------------------------------------------------
 
   /**
+   * Step 1 of the new CKYC flow.
+   * Calls /api/v1/start with PAN + mobileNo. If a record exists the provider
+   * triggers an OTP and returns { found: true, requestId }.
+   * Returns { found: false } when no CKYC record exists for the PAN.
+   * @throws on auth (401) or server (500) errors
+   */
+  async initiateCKyc(applicationId: string, pan: string, mobile: string): Promise<CKycInitiateResult> {
+    console.log(`[${this.config.logPrefix}] Initiating CKYC search — PAN: ${pan}`);
+    const req = this.buildInitiateCKycRequest(
+      { path: this.config.endPoints.checkStatus, method: HttpMethod.POST, headers: { ...this.config.headers } },
+      applicationId,
+      pan,
+      mobile
+    );
+    return this.parseInitiateCKycResponse(await this.execute<unknown>(req));
+  }
+
+  /**
+   * Step 2 of the new CKYC flow.
+   * Calls /api/v1/validateOtpAndDownload with the requestId from initiateCKyc.
+   * @throws CKycError(OTP_INVALID)   – wrong OTP, attemptsRemaining > 0
+   * @throws CKycError(OTP_EXHAUSTED) – all attempts used, session terminated
+   */
+  async validateOtpAndDownload(applicationId: string, requestId: string, otp: string): Promise<CKycDownloadData> {
+    console.log(`[${this.config.logPrefix}] Validating CKYC OTP — requestId: ${requestId}`);
+    const req = this.buildValidateOtpRequest(
+      { path: this.config.endPoints.validateOtp, method: HttpMethod.POST, headers: { ...this.config.headers } },
+      applicationId,
+      requestId,
+      otp
+    );
+    return this.parseDownloadCKycDataResponse(await this.execute<unknown>(req));
+  }
+
+  /**
+   * @deprecated Use initiateCKyc + validateOtpAndDownload instead.
    * @throws CKycError(NO_RECORD)        – PAN not in the CKYC registry
    * @throws CKycError(PAN_DOB_MISMATCH) – DOB doesn't match registry
    */

@@ -29,8 +29,8 @@ export interface CtaButton {
 }
 
 export interface StepUiConfig {
-  pageTitle: string;
-  pageDescription: string;
+  pageTitle?: string;
+  pageDescription?: string;
   pageIconUrl?: string;
   stepLabel?: string;
   [key: string]: any;
@@ -47,19 +47,197 @@ export interface StepUiConfig {
     formComponents: FormField[];
     ctaList: CtaButton[];
   };
-  sso?: {
-    iconUrl: string;
-    buttonTitle: string;
-    loginSuccessToastText: string;
+  panVerification?: {
+    aadhaarPanLinkError?: {
+      pageTitle?: string;
+      pageDescription?: string;
+      screenType?: string;
+      stepper?: { currentStep: number; totalSteps: number; progress: number };
+      statusIcon?: { type: string; icon: string; iconUrl: string };
+      infoCard?: {
+        title: string;
+        steps: Array<{ step: number; text: string }>;
+      };
+      helpText?: string;
+      cta?: { text: string; type: number; disabled: boolean; action: { type: string; endpoint: string; method: string } };
+      secondaryAction?: { text: string; type: number; action: { type: string; endpoint: string; method: string } };
+      support?: { enabled: boolean; text: string; action: { type: string; url: string } };
+    };
   };
-  manual?: {
-    placeholderText?: string;
-    iconUrl?: string;
-    buttonTitle?: string;
-    note?: string;
+  panConfirmation?: {
+    pageTitle?: string;
+    pageDescription?: string;
+    stepper?: { currentStep: number; totalSteps: number; progress: number };
+    panCard?: {
+      status?: string;
+      panNumber?: string;
+      subtitle?: string;
+      iconUrl?: string;
+      backgroundColor?: string;
+    };
+    details?: {
+      fullName?: { label: string; value: string };
+      dob?: { label: string; value: string };
+      aadhaarLinkStatus?: { label: string; value: string; status: string; iconUrl: string };
+    };
+    manualEntry?: {
+      text?: string;
+      actionText?: string;
+      action?: { type: string; route: string };
+    };
+    footer?: { infoText?: string };
     cta?: {
       text: string;
       type: number;
+      action?: { type: string; endpoint: string; method: string };
+    };
+  };
+  manualPanEntry?: {
+    pageTitle?: string;
+    pageDescription?: string;
+    stepper?: { currentStep: number; totalSteps: number; progress: number };
+    form?: {
+      panNumber?: {
+        label: string;
+        placeholderText: string;
+        inputType: string;
+        maxLength: number;
+        regex: string;
+        mandatory: boolean;
+        errorText: string;
+      };
+      dob?: {
+        label: string;
+        placeholderText: string;
+        inputType: string;
+        format: string;
+        mandatory: boolean;
+        errorText: string;
+      };
+    };
+    consent?: { isChecked: boolean; text: string };
+    footer?: { infoText?: string };
+    cta?: {
+      text: string;
+      type: number;
+      disabled?: boolean;
+      action?: { type: string; endpoint: string; method: string };
+    };
+  };
+  ckycFlow?: {
+    otpVerification?: {
+      pageTitle?: string;
+      pageDescription?: string;
+      stepper?: { currentStep: number; totalSteps: number; progress: number };
+      otp?: { length: number; inputType: string; masked: boolean; autoFocus: boolean; secureEntry: boolean };
+      resendOtp?: {
+        text: string;
+        timer: number;
+        enabled: boolean;
+        action: { type: string; endpoint: string; method: string };
+      };
+      infoText?: string;
+      cta?: { text: string; type: number; disabled: boolean; action: { type: string; endpoint: string; method: string } };
+    };
+    addressConfirmation?: {
+      pageTitle?: string;
+      pageDescription?: string;
+      topRightAction?: { text: string; action: { type: string; endpoint: string; method: string } };
+      stepper?: { currentStep: number; totalSteps: number; progress: number };
+      addressCard?: { logoUrl: string; title: string; address: string };
+      cta?: { text: string; type: number; action: { type: string; endpoint: string; method: string } };
+    };
+    ckycNotFound?: {
+      pageTitle?: string;
+      pageDescription?: string;
+      stepper?: { currentStep: number; totalSteps: number; progress: number };
+      statusIcon?: { type: string; iconUrl: string };
+      infoCard?: { title: string; bulletPoints: string[] };
+      cta?: { text: string; type: number; action: { type: string; url: string } };
+    };
+    selfieVerification?: {
+      pageTitle?: string;
+      pageDescription?: string;
+      screenType?: string;
+      stepper?: { currentStep: number; totalSteps: number; progress: number };
+      permissions?: {
+        camera?: { required: boolean; permissionText: string };
+        location?: { required: boolean; permissionText: string };
+      };
+      instructions?: Array<{ id: number; icon: string; text: string }>;
+      cameraConfig?: {
+        cameraType: string;
+        allowRetake: boolean;
+        imageFormat: string;
+        maxFileSizeInMB: number;
+        quality: number;
+        captureMode: string;
+        faceDetection: {
+          enabled: boolean;
+          singleFaceOnly: boolean;
+          requireCenteredFace: boolean;
+          requireEyesVisible: boolean;
+        };
+      };
+      validationRules?: {
+        minBrightness: number;
+        maxTiltAngle: number;
+        blurDetection: boolean;
+        faceCoveragePercentage: number;
+      };
+      errorMessages?: {
+        cameraPermissionDenied: string;
+        locationPermissionDenied: string;
+        faceNotDetected: string;
+        multipleFacesDetected: string;
+        imageBlurred: string;
+        lowLight: string;
+      };
+      cta?: {
+        text: string;
+        type: number;
+        disabled: boolean;
+        action: { type: string; endpoint: string; method: string };
+      };
+      postCapture?: {
+        previewEnabled: boolean;
+        retakeText: string;
+        submitText: string;
+        submitAction: { type: string; endpoint: string; method: string };
+      };
+    };
+  };
+  sso?: {
+    pageTitle?: string;
+    pageDescription?: string;
+    pageIconUrl?: string;
+    iconUrl?: string;
+    buttonTitle?: string;
+    loginSuccessToastText?: string;
+  };
+  manual?: {
+    pageTitle?: string;
+    pageDescription?: string;
+    placeholderText?: string;
+    iconUrl?: string;
+    ssoIconUrl?: string;
+    buttonTitle?: string;
+    note?: string;
+    infoText?: string;
+    cta?: {
+      text: string;
+      type: number;
+    };
+    otpVerification?: {
+      pageTitle?: string;
+      pageDescription?: string;
+      editIconUrl?: string;
+      resentOtpText?: string;
+      infoText?: string;
+      cta?: {
+        text: string;
+        type: number;
+      };
     };
   };
 }
@@ -81,37 +259,141 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.EMAIL_VERIFICATION]: {
-    pageTitle: 'Verify your email',
-    pageDescription: 'All communications related to your trading account will be sent to this email address',
-    pageIconUrl: 'https://picsum.photos/200/300',
     sso: {
+      pageTitle: 'Verify your email',
+      pageDescription: 'All communications related to your trading account will be sent to this email address',
+      pageIconUrl: 'https://picsum.photos/200/300',
       iconUrl: 'https://picsum.photos/20/20',
       buttonTitle: 'CONTINUE WITH GOOGLE',
       loginSuccessToastText: 'Log in Successful',
     },
     manual: {
+      pageTitle: 'Email Address',
+      pageDescription: 'All communications related to your trading account will be sent to this email address',
       placeholderText: 'Enter your email address',
-      iconUrl: 'https://picsum.photos/20/20',
+      ssoIconUrl: 'https://picsum.photos/20/20',
       buttonTitle: 'CONTINUE WITH GOOGLE',
-      note: "Note: Please check your SPAM folder in case you didn\'t receive the OTP in Inbox",
+      infoText: "Note: Please check your SPAM folder in case you didn\'t receive the OTP in Inbox",
       cta: {
         text: 'CONTINUE',
         type: 0,
+      },
+      otpVerification: {
+        pageTitle: 'Email OTP',
+        pageDescription: 'Enter the OTP sent to ${mail}',
+        editIconUrl: '',
+        resentOtpText: 'Having Trouble? Request new OTP in ${time}',
+        infoText: "Note: Please check your SPAM folder in case you didn\'t receive the OTP in Inbox",
+        cta: {
+          text: 'VERIFY OTP',
+          type: 0,
+        },
       },
     },
   },
 
   [ONBOARDING_STEP.PAN_VERIFICATION]: {
-    pageTitle: 'Verify your PAN',
-    pageDescription: 'Enter your PAN details to verify your identity',
-    pageIconUrl: 'https://picsum.photos/200/300',
-    manual: {
-      placeholderText: 'Enter your PAN number',
-      iconUrl: 'https://picsum.photos/20/20',
-      note: 'Note: Your PAN must be linked to your Aadhaar for successful verification',
+    panVerification: {
+      aadhaarPanLinkError: {
+        pageTitle: "Can't Proceed",
+        pageDescription: 'Your Aadhaar is not linked to this PAN. This is required by SEBI to open a demat account.',
+        screenType: 'blocking_error',
+        stepper: { currentStep: 1, totalSteps: 3, progress: 0.33 },
+        statusIcon: {
+          type: 'error',
+          icon: 'aadhaar_pan_not_linked',
+          iconUrl: 'https://cdn.example.com/icons/pan-link-error.png',
+        },
+        infoCard: {
+          title: 'How to fix this',
+          steps: [
+            { step: 1, text: 'Visit incometax.gov.in' },
+            { step: 2, text: 'Go to Link Aadhaar section' },
+            { step: 3, text: "Come back once it's done (takes 24 hrs)" },
+          ],
+        },
+        helpText: 'PAN-Aadhaar linking is mandatory as per SEBI guidelines.',
+        cta: {
+          text: 'SAVE PROGRESS & EXIT',
+          type: 0,
+          disabled: false,
+          action: { type: 'api', endpoint: '/pan/save-progress', method: 'POST' },
+        },
+        secondaryAction: {
+          text: 'TRY AGAIN',
+          type: 1,
+          action: { type: 'api', endpoint: '/pan/retry-verification', method: 'GET' },
+        },
+        support: {
+          enabled: true,
+          text: 'Need help? Contact support',
+          action: { type: 'deeplink', url: 'app://support' },
+        },
+      },
+    },
+    panConfirmation: {
+      pageTitle: 'We found your PAN',
+      pageDescription: 'Fetched from your mobile number. Please confirm the details below.',
+      stepper: { currentStep: 1, totalSteps: 3, progress: 0.35 },
+      panCard: {
+        status: 'verified',
+        panNumber: 'ABCDE1234F',
+        subtitle: 'Linked to your mobile number',
+        iconUrl: 'https://cdn.example.com/icons/pan-verified.png',
+        backgroundColor: '#DFF3E8',
+      },
+      details: {
+        fullName: { label: 'Name as per PAN', value: 'Rahul Sharma' },
+        dob: { label: 'Date of birth', value: '14 Mar 1988' },
+        aadhaarLinkStatus: {
+          label: 'Aadhaar-Pan Link',
+          value: 'Verified',
+          status: 'success',
+          iconUrl: 'https://cdn.example.com/icons/check-green.png',
+        },
+      },
+      manualEntry: {
+        text: 'Not your details?',
+        actionText: 'Enter PAN manually',
+        action: { type: 'navigate', route: 'manual_pan_entry' },
+      },
+      footer: { infoText: 'Verified via NSDL - Data is encrypted' },
       cta: {
-        text: 'VERIFY PAN',
+        text: 'CONFIRM & CONTINUE',
         type: 0,
+        action: { type: 'api', endpoint: '/kyc/pan/confirm', method: 'POST' },
+      },
+    },
+    manualPanEntry: {
+      pageTitle: 'PAN Details',
+      pageDescription: 'Please enter PAN Number and DOB',
+      stepper: { currentStep: 1, totalSteps: 3, progress: 0.35 },
+      form: {
+        panNumber: {
+          label: 'PAN Number',
+          placeholderText: 'Enter 10 Digit PAN Number',
+          inputType: 'text',
+          maxLength: 10,
+          regex: '^[A-Z]{5}[0-9]{4}[A-Z]{1}$',
+          mandatory: true,
+          errorText: 'Please enter a valid PAN number',
+        },
+        dob: {
+          label: 'Date of Birth',
+          placeholderText: 'Date of Birth (in DD/MM/YYYY)',
+          inputType: 'date',
+          format: 'DD/MM/YYYY',
+          mandatory: true,
+          errorText: 'Please enter a valid DOB',
+        },
+      },
+      consent: { isChecked: true, text: 'I agree to download my CKYC document from CERSAI.' },
+      footer: { infoText: 'Your PAN details are securely verified and encrypted.' },
+      cta: {
+        text: 'VERIFY',
+        type: 0,
+        disabled: true,
+        action: { type: 'api', endpoint: '/kyc/pan/verify', method: 'POST' },
       },
     },
   },
@@ -138,9 +420,116 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
       placeholderText: 'Enter your Aadhaar number',
       iconUrl: 'https://picsum.photos/20/20',
       note: 'Note: Your Aadhaar must be linked with a valid mobile number',
-      cta: {
-        text: 'VERIFY AADHAAR',
-        type: 0,
+      cta: { text: 'VERIFY AADHAAR', type: 0 },
+    },
+    ckycFlow: {
+      otpVerification: {
+        pageTitle: 'CKYC Download',
+        pageDescription: 'Enter the OTP sent by CERSAI',
+        stepper: { currentStep: 1, totalSteps: 3, progress: 0.35 },
+        otp: { length: 6, inputType: 'numeric', masked: false, autoFocus: true, secureEntry: false },
+        resendOtp: {
+          text: 'Having trouble? Request new OTP in ${time}',
+          timer: 40,
+          enabled: false,
+          action: { type: 'api', endpoint: '/ckyc/resend-otp', method: 'POST' },
+        },
+        infoText: "Note: Please check your SPAM folder in case you didn't receive the OTP in Inbox",
+        cta: {
+          text: 'VERIFY OTP',
+          type: 0,
+          disabled: true,
+          action: { type: 'api', endpoint: '/ckyc/verify-otp', method: 'POST' },
+        },
+      },
+      addressConfirmation: {
+        pageTitle: 'Confirm Your Address',
+        pageDescription: '',
+        topRightAction: {
+          text: 'FETCH ADDRESS',
+          action: { type: 'api', endpoint: '/ckyc/fetch-address', method: 'GET' },
+        },
+        stepper: { currentStep: 1, totalSteps: 3, progress: 0.35 },
+        addressCard: {
+          logoUrl: 'https://cdn.example.com/images/aadhaar-banner.png',
+          title: 'Address',
+          address: '',
+        },
+        cta: {
+          text: 'YES, CONFIRM',
+          type: 0,
+          action: { type: 'api', endpoint: '/ckyc/confirm-address', method: 'POST' },
+        },
+      },
+      ckycNotFound: {
+        pageTitle: 'CKYC not found!',
+        pageDescription: 'We will use Digilocker to fetch your Aadhaar address instead.',
+        stepper: { currentStep: 1, totalSteps: 3, progress: 0.35 },
+        statusIcon: { type: 'error', iconUrl: 'https://cdn.example.com/icons/ckyc-not-found.png' },
+        infoCard: {
+          title: 'Sign in to Digilocker to share your Aadhaar address with ZO Invest.',
+          bulletPoints: ['Aadhaar address - read access only', 'No other documents are accessed'],
+        },
+        cta: {
+          text: 'OPEN DIGILOCKER',
+          type: 0,
+          action: { type: 'deeplink', url: 'digilocker://authorize' },
+        },
+      },
+      selfieVerification: {
+        pageTitle: 'Take a Selfie',
+        pageDescription: 'This is for verification purpose',
+        screenType: 'selfie_capture',
+        stepper: { currentStep: 2, totalSteps: 3, progress: 0.66 },
+        permissions: {
+          camera: { required: true, permissionText: 'Allow camera access to capture your selfie' },
+          location: { required: true, permissionText: 'Allow location access for verification' },
+        },
+        instructions: [
+          { id: 1, icon: 'straight_face', text: 'Please keep a straight face.' },
+          { id: 2, icon: 'glasses', text: 'Wearing glasses? Make sure we can clearly see your eyes.' },
+          { id: 3, icon: 'camera_location', text: 'Kindly allow access to your location and camera on this browser for verification.' },
+        ],
+        cameraConfig: {
+          cameraType: 'front',
+          allowRetake: true,
+          imageFormat: 'jpeg',
+          maxFileSizeInMB: 5,
+          quality: 0.8,
+          captureMode: 'photo',
+          faceDetection: {
+            enabled: true,
+            singleFaceOnly: true,
+            requireCenteredFace: true,
+            requireEyesVisible: true,
+          },
+        },
+        validationRules: {
+          minBrightness: 40,
+          maxTiltAngle: 15,
+          blurDetection: true,
+          faceCoveragePercentage: 70,
+        },
+        errorMessages: {
+          cameraPermissionDenied: 'Camera permission is required to continue.',
+          locationPermissionDenied: 'Location permission is required for verification.',
+          faceNotDetected: 'No face detected. Please align your face properly.',
+          multipleFacesDetected: 'Multiple faces detected. Ensure only one person is visible.',
+          imageBlurred: 'Image is blurry. Please retake the selfie.',
+          lowLight: 'Lighting is too low. Please move to a brighter area.',
+        },
+        cta: {
+          text: 'OPEN CAMERA',
+          type: 0,
+          disabled: false,
+          action: { type: 'camera', endpoint: '/ckyc/capture-selfie', method: 'POST' },
+        },
+        postCapture: {
+          previewEnabled: true,
+          retakeText: 'RETAKE',
+          submitText: 'SUBMIT SELFIE',
+          submitAction: { type: 'api', endpoint: '/ckyc/upload-selfie', method: 'POST' },
+        },
       },
     },
   },

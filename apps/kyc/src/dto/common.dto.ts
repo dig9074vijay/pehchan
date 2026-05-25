@@ -478,7 +478,7 @@ export class UserResponse {
 
   @IsOptional()
   @IsObject()
-  data?: { labels: Record<string, string> };
+  data?: any;
 }
 
 // Standard response with data object

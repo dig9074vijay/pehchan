@@ -1,29 +1,20 @@
-import { KYCService } from '../services/KYCService';
 import { ApplicationService } from '../services/ApplicationService';
-import { Get, JsonController, Post, Body, HttpCode, UseBefore, HeaderParam } from 'routing-controllers';
+import { AuthServiceClient } from '../client/AuthServiceClient';
+import { Get, JsonController, HeaderParam } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 import { Inject, Service } from 'typedi';
-import { RateLimitError } from '../classes/RateLimitError';
-import { AuthMiddleware } from '../middlewares/AuthMiddleware';
-import { CurrentUser, UserPayload } from '../decorators/CurrentUser';
 import { getStepUiConfig } from '../utils/stepUiConfig';
-import {
-  LoginCredentials,
-  OTPVerificationRequest,
-  LoginResponse,
-  OTPVerifiedResponse,
-  SimpleResponse,
-  ErrorResponse,
-} from '../dto/common.dto';
+import { SimpleResponse } from '../dto/common.dto';
+import { ONBOARDING_STEP } from '../constants/AppConstants';
 
 @Service()
 @JsonController()
 export class KYCController {
   @Inject()
-  private kycService!: KYCService;
+  private applicationService!: ApplicationService;
 
   @Inject()
-  private applicationService!: ApplicationService;
+  private authServiceClient!: AuthServiceClient;
 
   @Get('/health')
   @OpenAPI({
@@ -57,97 +48,11 @@ export class KYCController {
     };
   }
 
-  @Post('/login')
-  @HttpCode(200)
-  @OpenAPI({
-    summary: 'Login with mobile number',
-    description: 'Initiate login by sending OTP to the provided mobile number',
-    tags: ['Authentication'],
-    security: [],
-  })
-  @ResponseSchema(LoginResponse, {
-    description: 'OTP sent successfully',
-  })
-  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid mobile number' })
-  @ResponseSchema(ErrorResponse, { statusCode: 429, description: 'Rate limit exceeded' })
-  public async login(@Body() credentials: LoginCredentials): Promise<LoginResponse | ErrorResponse> {
-    try {
-      const result = await this.kycService.login(credentials);
-
-      // Check if the error message indicates rate limiting
-      if (!result.success && result.message === 'otp rate limit exceeded') {
-        // This will be caught and handled as 429
-        throw new RateLimitError(result.message, Date.now() + 300000);
-      }
-
-      return result;
-    } catch (error) {
-      if (error instanceof RateLimitError) {
-        // Re-throw to be handled by error handler
-        throw error;
-      }
-      throw error;
-    }
-  }
-
-  @Post('/resend-mobile-otp')
-  @HttpCode(200)
-  @UseBefore(AuthMiddleware)
-  @OpenAPI({
-    summary: 'Resend mobile OTP',
-    description: 'Resend OTP to the authenticated user mobile number',
-    tags: ['Authentication'],
-    security: [{ BearerAuth: [] }],
-  })
-  @ResponseSchema(LoginResponse, { description: 'OTP resent successfully' })
-  @ResponseSchema(ErrorResponse, { statusCode: 429, description: 'Rate limit exceeded' })
-  public async resendMobileOTP(@CurrentUser() user: UserPayload): Promise<LoginResponse | ErrorResponse> {
-    try {
-      const result = await this.kycService.resendMobileOTP(user.mobile!);
-
-      // Check if the error message indicates rate limiting
-      if (!result.success && result.message === 'otp rate limit exceeded') {
-        throw new RateLimitError(result.message, Date.now() + 300000);
-      }
-
-      return result;
-    } catch (error) {
-      if (error instanceof RateLimitError) {
-        throw error;
-      }
-      throw error;
-    }
-  }
-
-  @Post('/verify/mobile-otp')
-  @HttpCode(200)
-  @UseBefore(AuthMiddleware)
-  @OpenAPI({
-    summary: 'Verify mobile OTP',
-    description: 'Verify the OTP sent to mobile and get JWT token',
-    tags: ['Authentication'],
-    security: [{ BearerAuth: [] }],
-  })
-  @ResponseSchema(OTPVerifiedResponse, {
-    description: 'OTP verified successfully',
-  })
-  @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid OTP' })
-  public async verifyMobileOTP(@Body() body: OTPVerificationRequest): Promise<OTPVerifiedResponse | ErrorResponse> {
-    try {
-      const result = await this.kycService.verifyMobileOTP(body.phone, body.otp);
-
-      return result;
-    } catch (error) {
-      throw error;
-    }
-  }
-
-  @Post('/users/kyc-status')
-  @HttpCode(200)
+  @Get('/users/kyc-status')
   @OpenAPI({
     summary: 'Get or create application',
     description:
-      'Returns existing application for the phone number decoded from the base64 id-token header, or creates a new one if none exists',
+      'Resolves the id-token via the auth service to obtain the phone number, then returns the existing application or creates a new one with email-verification as the first step',
     tags: ['Application'],
     security: [],
   })
@@ -156,22 +61,42 @@ export class KYCController {
       if (!idToken) {
         return { success: false, message: 'id-token header is required' };
       }
-
-      let phone: string;
-      try {
-        phone = Buffer.from(idToken, 'base64').toString('utf-8').trim();
-      } catch {
-        return { success: false, message: 'Invalid id-token: could not decode' };
+      // Decode the id-token injected by the auth middleware to extract userId
+      const tokenPayload = this.authServiceClient.decodeIdToken(idToken);
+      console.log(tokenPayload);
+      if (!tokenPayload) {
+        return { success: false, message: 'Invalid or malformed id-token' };
       }
 
+      // Call auth service to get the user's phone number
+      const phone = await this.authServiceClient.getUserPhone(idToken);
       if (!phone) {
-        return { success: false, message: 'id-token decoded to an empty value' };
+        return { success: false, message: 'Could not resolve phone number from auth service' };
       }
 
-      const application = await this.applicationService.getOrCreateApplication(phone);
+      const { application, isNew } = await this.applicationService.getOrCreateApplicationByUserId(tokenPayload.userId, phone);
       const nextStep = application.nextStep ?? application.currentStep;
-      const data = getStepUiConfig(nextStep);
-      return { success: true, user: application, data };
+      const stepConfig = getStepUiConfig(nextStep);
+
+      let data: typeof stepConfig;
+      if (nextStep === ONBOARDING_STEP.PAN_VERIFICATION && stepConfig) {
+        if (application.pan) {
+          // PAN was prefetched — send both screens
+          data = stepConfig;
+        } else {
+          // No prefetched PAN — send only the manual entry screen
+          data = { manualPanEntry: stepConfig.manualPanEntry };
+        }
+      } else {
+        data = stepConfig;
+      }
+
+      return {
+        success: true,
+        isNew,
+        user: application,
+        data,
+      };
     } catch (error) {
       throw error;
     }

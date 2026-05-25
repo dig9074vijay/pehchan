@@ -4,6 +4,7 @@ import { HttpRequest } from '../../interfaces/HttpRequest';
 import { HttpMethod } from '../../enums/HttpEnums';
 import { PAN_VERIFICATION_CONFIG } from '../../config/panVerificationConfig';
 import type { PanVerificationResult } from '../../types/pan.types';
+import axios from 'axios';
 
 // ---------------------------------------------------------------------------
 // HyperVerge NSDL PAN Direct API response shape
@@ -44,6 +45,25 @@ interface HyperVergePanDetailsResponse {
   statusCode: string;
   result?: {
     name?: string;
+  };
+  error?: string;
+}
+
+/**
+ * Response shape for https://ind-engine.thomas.hyperverge.co/v1/preFillPAN
+ */
+interface HyperVergePreFillPANResponse {
+  status: 'success' | 'failure';
+  statusCode: number;
+  result?: {
+    data?: {
+      pan?: string;
+      dateOfBirth?: string;
+    };
+  };
+  metaData?: {
+    requestId?: string;
+    transactionId?: string;
   };
   error?: string;
 }
@@ -119,5 +139,48 @@ export class HyperVergePanUtilityClient extends BasePanUtilityClient {
     }
 
     return res.result.name ?? '';
+  }
+
+  /**
+   * Attempts to prefetch the user's PAN and DOB using their mobile number and
+   * name via the HyperVerge preFillPAN API.
+   *
+   * Returns { pan, dob } on success, or null if the API call fails / returns no
+   * data (non-fatal — caller should handle gracefully).
+   */
+  async preFillPAN(transactionId: string, name: string, mobile: string): Promise<{ pan: string; dob: string } | null> {
+    try {
+      const response = await axios.post<HyperVergePreFillPANResponse>(
+        `${this.config.baseUrl}/v1/preFillPAN`,
+        {
+          consentPurpose: 'Fetch PAN details for KYC verification',
+          name,
+          mobile,
+        },
+        {
+          headers: {
+            ...this.config.headers,
+            transactionId,
+          },
+        }
+      );
+
+      const data = response.data;
+      if (data.status !== 'success' || !data.result?.data?.pan) {
+        console.warn(`[HyperVergePanUtilityClient] preFillPAN returned no PAN (${data.statusCode})`);
+        return null;
+      }
+
+      return { pan: data.result.data.pan, dob: data.result.data.dateOfBirth ?? '' };
+    } catch (error) {
+      const status = (error as any)?.response?.status;
+      if (status === 404) {
+        // 404 = HyperVerge has no PAN record for this mobile — expected for new users
+        console.warn('[HyperVergePanUtilityClient] preFillPAN: no record found for mobile (404)');
+      } else {
+        console.error('[HyperVergePanUtilityClient] preFillPAN error:', error);
+      }
+      return null;
+    }
   }
 }
