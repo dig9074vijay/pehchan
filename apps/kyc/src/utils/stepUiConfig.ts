@@ -233,9 +233,11 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.SIGNATURE]: {
-    pageTitle: 'Add your signature',
+    pageTitle: 'Signature Verification',
     pageDescription: 'Draw or upload your signature for your trading account',
     pageIconUrl: 'https://picsum.photos/200/300',
+    stepLabel: '3. PROFILE DETAILS',
+    pageSubtitle: 'Provide your valid signature to verify below declarations',
     manual: {
       iconUrl: 'https://picsum.photos/20/20',
       note: 'Note: Your signature must match your official documents',
@@ -244,6 +246,19 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
         type: 0,
       },
     },
+    declarationTitle: 'By accepting, you are agreeing to the following conditions:',
+    declarationPoint1: 'No regulatory action taken against the client in past 3 years.',
+    declarationPoint2: "I'm an Indian citizen and residing in India.",
+    declarationPoint3: "I'm not a PEP (politically exposed person) or related to a PEP.",
+    runningAccountAuthLabel: 'Running Account Authorization for :',
+    runningAccountAuthOptions: ['30 Days', '60 Days', '90 Days'],
+    contractNoteLabel: 'Preferred mode to receive contract note:',
+    contractNoteOptions: ['Electronics', 'Physical'],
+    chooseSignatureTitle: 'Choose your signature',
+    drawSignatureLink: 'OR DRAW YOUR SIGNATURE',
+    drawSignatureTitle: 'Draw your signature below',
+    clearButton: 'CLEAR',
+    ctaButton: 'AGREE & PROCEED',
   },
 
   [ONBOARDING_STEP.NOMINEE]: {

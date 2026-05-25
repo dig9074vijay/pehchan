@@ -20,8 +20,6 @@ import {
   validateDocumentType,
   validateDocumentNumber,
 } from '../utils/kycHelpers';
-import { getLabels } from '../utils/getLabels';
-import { SignatureLabelsDTO } from '../constants/UIStrings';
 import {
   OnboardingStep,
   Workflow,
@@ -1126,34 +1124,6 @@ export class OnboardingService {
     }
   }
 
-  private getSignatureLabelsData(): { labels: SignatureLabelsDTO } {
-    const signatureLabels = getLabels('signature', 'en');
-    return {
-      labels: {
-        stepLabel: signatureLabels.stepLabel,
-        pageTitle: signatureLabels.pageTitle,
-        pageSubtitle: signatureLabels.pageSubtitle,
-        declarationTitle: signatureLabels.declarationTitle,
-        declarationPoint1: signatureLabels.declarationPoint1,
-        declarationPoint2: signatureLabels.declarationPoint2,
-        declarationPoint3: signatureLabels.declarationPoint3,
-        runningAccountAuthLabel: signatureLabels.runningAccountAuthLabel,
-        runningAccountAuthOptions: [
-          signatureLabels.runningAccountAuthOption30Days,
-          signatureLabels.runningAccountAuthOption60Days,
-          signatureLabels.runningAccountAuthOption90Days,
-        ],
-        contractNoteLabel: signatureLabels.contractNoteLabel,
-        contractNoteOptions: [signatureLabels.contractNoteOptionElectronic, signatureLabels.contractNoteOptionPhysical],
-        chooseSignatureTitle: signatureLabels.chooseSignatureTitle,
-        drawSignatureLink: signatureLabels.drawSignatureLink,
-        drawSignatureTitle: signatureLabels.drawSignatureTitle,
-        clearButton: signatureLabels.clearButton,
-        ctaButton: signatureLabels.ctaButton,
-      },
-    };
-  }
-
   /**
    * Bank Account Verification - Penny Drop
    */
@@ -1633,7 +1603,7 @@ export class OnboardingService {
   async uploadSignature(
     applicationId: string,
     signatureBuffer: Buffer
-  ): Promise<{ success: boolean; message: string; validationError?: boolean; user?: any; data?: { labels: SignatureLabelsDTO } }> {
+  ): Promise<{ success: boolean; message: string; validationError?: boolean; user?: any; data?: any }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1688,7 +1658,7 @@ export class OnboardingService {
       return {
         success: true,
         message: 'Signature uploaded successfully',
-        data: this.getSignatureLabelsData(),
+        data: getStepUiConfig(ONBOARDING_STEP.SIGNATURE) ?? undefined,
         user: {
           id: updatedApplication!.id,
           phone: updatedApplication!.phone,
@@ -1756,7 +1726,7 @@ export class OnboardingService {
     message: string;
     nominees?: any[];
     user?: any;
-    data?: { labels: SignatureLabelsDTO };
+    data?: any;
   }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
@@ -1879,7 +1849,7 @@ export class OnboardingService {
         success: true,
         message: 'Nominee added successfully',
         nominees,
-        data: this.getSignatureLabelsData(),
+        data: getStepUiConfig(ONBOARDING_STEP.SIGNATURE) ?? undefined,
         user: {
           id: updatedApplication.id,
           phone: updatedApplication.phone,
