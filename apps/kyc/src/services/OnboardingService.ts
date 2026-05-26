@@ -1977,7 +1977,7 @@ export class OnboardingService {
       return {
         success: true,
         message: 'Signature uploaded successfully',
-        data: getStepUiConfig(ONBOARDING_STEP.SIGNATURE) ?? undefined,
+        data: getStepUiConfig(ONBOARDING_STEP.INCOME_PROOF) ?? undefined,
         user: {
           id: updatedApplication!.id,
           phone: updatedApplication!.phone,

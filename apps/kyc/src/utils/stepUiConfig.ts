@@ -240,6 +240,36 @@ export interface StepUiConfig {
       };
     };
   };
+  incomeVerification?: {
+    stepLabel?: string;
+    pageTitle?: string;
+    pageDescription?: string;
+    pageIconUrl?: string;
+    footerText?: string;
+    uploadManuallyLink?: string;
+    cta?: { text: string; type: number };
+  };
+  manualUpload?: {
+    stepLabel?: string;
+    pageTitle?: string;
+    pageDescription?: string;
+    selectDocumentLabel?: string;
+    documentTypes?: Array<{ label: string; value: string; isDefault?: boolean }>;
+    uploadField?: {
+      placeholder: string;
+      acceptedFormats: string[];
+      errorText: string;
+    };
+    passwordProtected?: {
+      checkboxLabel: string;
+      passwordPlaceholder: string;
+    };
+    toastMessages?: {
+      decryptError: string;
+      success: string;
+    };
+    cta?: { text: string; type: number; loadingText?: string };
+  };
 }
 
 const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
@@ -855,16 +885,43 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.INCOME_PROOF]: {
-    pageTitle: 'Upload income proof',
-    pageDescription: 'Upload a valid income proof document to activate F&O trading',
+    pageTitle: 'Income Verification',
+    pageDescription: 'This is required for F&O trading as per regulations. Verify your income proof via your Mobile Number.',
     pageIconUrl: 'https://picsum.photos/200/300',
-    manual: {
-      iconUrl: 'https://picsum.photos/20/20',
-      note: 'Note: Accepted documents: salary slip, bank statement, ITR',
-      cta: {
-        text: 'UPLOAD DOCUMENT',
-        type: 0,
+    incomeVerification: {
+      stepLabel: '4. INCOME VERIFICATION',
+      pageTitle: 'Income Verification',
+      pageDescription: 'This is required for F&O trading as per regulations. Verify your income proof via your Mobile Number.',
+      pageIconUrl: 'https://picsum.photos/200/300',
+      footerText: 'Access your bank account instantly and securely via SETU',
+      uploadManuallyLink: 'UPLOAD MANUALLY',
+      cta: { text: 'VERIFY USING MOBILE NUMBER', type: 0 },
+    },
+    manualUpload: {
+      stepLabel: '4. INCOME VERIFICATION (MANUALLY)',
+      pageTitle: 'Upload Documents',
+      pageDescription: 'Upload any of the given documents as an income proof to enable F&O.',
+      selectDocumentLabel: 'Select Document',
+      documentTypes: [
+        { label: 'Latest Income-Tax Return (ITR) acknowledgment', value: 'it_return', isDefault: true },
+        { label: 'Bank statement (last 6 months)', value: 'bank_statement' },
+        { label: 'Salary slips (last 3 months)', value: 'salary_slip' },
+        { label: 'Form 16 (latest)', value: 'form_16' },
+      ],
+      uploadField: {
+        placeholder: 'Upload Document',
+        acceptedFormats: ['pdf', 'doc'],
+        errorText: "This file type isn't supported. Please upload a PDF or DOC.",
       },
+      passwordProtected: {
+        checkboxLabel: 'Check if the document is password protected',
+        passwordPlaceholder: 'Enter the document password here',
+      },
+      toastMessages: {
+        decryptError: 'Unable to decrypt the proof of income',
+        success: 'Income details saved!',
+      },
+      cta: { text: 'NEXT', type: 0, loadingText: '...' },
     },
   },
 
