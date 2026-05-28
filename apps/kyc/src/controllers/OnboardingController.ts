@@ -62,7 +62,7 @@ export class OnboardingController {
     @CurrentUser() user: UserPayload,
     @Body() body: EmailVerificationRequest
   ): Promise<UserResponse | ErrorResponse> {
-    return await this.onboardingService.verifyEmailOTP(user.applicationId!, body.email, body.otp);
+    return await this.onboardingService.verifyEmailOTP(user.applicationId!, body.email, body.otp, body.name);
   }
 
   @Post('/add-email/google')
@@ -78,7 +78,7 @@ export class OnboardingController {
     @CurrentUser() user: UserPayload,
     @Body() body: GoogleSSOEmailRequest
   ): Promise<UserResponse | ErrorResponse> {
-    return await this.onboardingService.addEmailViaGoogleSSO(user.applicationId!, body.idToken);
+    return await this.onboardingService.addEmailViaGoogleSSO(user.applicationId!, body.idToken, body.name);
   }
 
   @Post('/pan-number')

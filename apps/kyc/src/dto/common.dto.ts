@@ -37,12 +37,20 @@ export class EmailVerificationRequest {
   @IsNotEmpty()
   @Length(6, 6)
   otp!: string;
+
+  @IsOptional()
+  @IsString()
+  name?: string;
 }
 
 export class GoogleSSOEmailRequest {
   @IsString()
   @IsNotEmpty()
   idToken!: string;
+
+  @IsOptional()
+  @IsString()
+  name?: string;
 }
 
 /**

@@ -4,6 +4,7 @@ import { Request, Response, NextFunction } from 'express';
 import { ApplicationRepository } from '../repository/ApplicationRepository';
 
 export interface IdTokenRequest extends Request {
+  idToken?: string;
   user?: {
     userId: string;
     applicationId?: string;
@@ -44,6 +45,7 @@ export class IdTokenMiddleware implements ExpressMiddlewareInterface {
       userId,
       applicationId: application?.id,
     };
+    request.idToken = idToken;
 
     next();
   }

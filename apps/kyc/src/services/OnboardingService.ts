@@ -208,7 +208,7 @@ export class OnboardingService {
   /**
    * Verify email OTP
    */
-  async verifyEmailOTP(applicationId: string, email: string, otp: string): Promise<UserResponse | ErrorResponse> {
+  async verifyEmailOTP(applicationId: string, email: string, otp: string, name?: string): Promise<UserResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -245,7 +245,7 @@ export class OnboardingService {
       const updatedApplication = await this.applicationService.updateApplication(application.id, {
         email,
         isEmailVerified: true,
-        currentStep: ONBOARDING_STEP.EMAIL_VERIFICATION,
+        currentStep: ONBOARDING_STEP.PAN_VERIFICATION,
         nextStep: ONBOARDING_STEP.PAN_VERIFICATION,
       });
 
@@ -263,7 +263,8 @@ export class OnboardingService {
       await this.redis.del(`otp_request:${email}`);
 
       // Prefetch PAN before responding so the PAN step data reflects the fetched value
-      await this.tryPreFillPAN(updatedApplication.id, updatedApplication.phone, updatedApplication.name ?? 'Digvijay Srivastava');
+      const prefillName = name?.trim() || updatedApplication.name || 'User';
+      await this.tryPreFillPAN(updatedApplication.id, updatedApplication.phone, prefillName);
 
       // Re-fetch to pick up the pan/dob written by tryPreFillPAN
       const freshApplication = (await this.applicationService.getApplicationById(updatedApplication.id)) ?? updatedApplication;
@@ -278,7 +279,7 @@ export class OnboardingService {
           id: freshApplication.id,
           phone: freshApplication.phone,
           email: freshApplication.email,
-          currentStep: freshApplication.currentStep,
+          currentStep: freshApplication.nextStep,
           nextStep: freshApplication.nextStep,
           isEmailVerified: freshApplication.isEmailVerified,
           isApplicationCompleted: freshApplication.isApplicationCompleted,
@@ -298,7 +299,7 @@ export class OnboardingService {
    * Add and verify email via Google SSO ID token.
    * Skips OTP — Google has already verified the email.
    */
-  async addEmailViaGoogleSSO(applicationId: string, idToken: string): Promise<UserResponse | ErrorResponse> {
+  async addEmailViaGoogleSSO(applicationId: string, idToken: string, name?: string): Promise<UserResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -362,7 +363,8 @@ export class OnboardingService {
       );
 
       // Prefetch PAN before responding so the PAN step data reflects the fetched value
-      await this.tryPreFillPAN(updatedApplication.id, updatedApplication.phone, updatedApplication.name ?? 'User');
+      const prefillName = name?.trim() || updatedApplication.name || 'User';
+      await this.tryPreFillPAN(updatedApplication.id, updatedApplication.phone, prefillName);
 
       // Re-fetch to pick up the pan/dob written by tryPreFillPAN
       const freshApplication = (await this.applicationService.getApplicationById(updatedApplication.id)) ?? updatedApplication;

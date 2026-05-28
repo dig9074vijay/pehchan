@@ -1,13 +1,16 @@
 import { ApplicationService } from '../services/ApplicationService';
 import { AuthServiceClient } from '../client/AuthServiceClient';
-import { Get, JsonController, HeaderParam } from 'routing-controllers';
+import { Get, JsonController, Req, UseBefore } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 import { Inject, Service } from 'typedi';
 import { getStepUiConfig } from '../utils/stepUiConfig';
 import { SimpleResponse } from '../dto/common.dto';
 import { ONBOARDING_STEP } from '../constants/AppConstants';
+import { IdTokenMiddleware, IdTokenRequest } from '../middlewares/IdTokenMiddleware';
+import { CurrentUser, UserPayload } from '../decorators/CurrentUser';
 
 @Service()
+@UseBefore(IdTokenMiddleware)
 @JsonController()
 export class KYCController {
   @Inject()
@@ -52,20 +55,15 @@ export class KYCController {
   @OpenAPI({
     summary: 'Get or create application',
     description:
-      'Resolves the id-token via the auth service to obtain the phone number, then returns the existing application or creates a new one with email-verification as the first step',
+      'Uses middleware-injected user context and id-token to resolve the phone number, then returns the existing application or creates a new one with email-verification as the first step',
     tags: ['Application'],
     security: [],
   })
-  public async getOrCreateApplication(@HeaderParam('id-token') idToken: string): Promise<any> {
+  public async getOrCreateApplication(@CurrentUser() user: UserPayload, @Req() request: IdTokenRequest): Promise<any> {
     try {
-      if (!idToken) {
-        return { success: false, message: 'id-token header is required' };
-      }
-      // Decode the id-token injected by the auth middleware to extract userId
-      const tokenPayload = this.authServiceClient.decodeIdToken(idToken);
-      console.log(tokenPayload);
-      if (!tokenPayload) {
-        return { success: false, message: 'Invalid or malformed id-token' };
+      const idToken = request.idToken;
+      if (!idToken || !user?.userId) {
+        return { success: false, message: 'Missing middleware-injected user context' };
       }
 
       // Call auth service to get the user's phone number
@@ -74,7 +72,7 @@ export class KYCController {
         return { success: false, message: 'Could not resolve phone number from auth service' };
       }
 
-      const { application, isNew } = await this.applicationService.getOrCreateApplicationByUserId(tokenPayload.userId, phone);
+      const { application, isNew } = await this.applicationService.getOrCreateApplicationByUserId(user.userId, phone);
       const nextStep = application.nextStep ?? application.currentStep;
       const stepConfig = getStepUiConfig(nextStep);
 
