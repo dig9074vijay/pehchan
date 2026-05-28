@@ -742,6 +742,15 @@ export const SIGNATURE_UPLOAD_BODY = {
             type: 'string',
             format: 'binary',
             description: 'Signature image file (JPG only)',
+            example: 'signature.jpg',
+          },
+        },
+      },
+      examples: {
+        sampleSignature: {
+          summary: 'Upload a JPEG signature image',
+          value: {
+            signature: 'signature.jpg',
           },
         },
       },
@@ -802,6 +811,26 @@ export const ADD_NOMINEE_BODY = {
           },
         },
       },
+      example: [
+        {
+          title: 'Mr',
+          firstName: 'Arjun',
+          lastName: 'Sharma',
+          phone: '9876543210',
+          email: 'arjun.nominee@example.com',
+          dateOfBirth: '1990-05-15',
+          relation: 'Spouse',
+          line1: '12 MG Road',
+          line2: 'Apartment 3B',
+          pincode: '560001',
+          city: 'Bengaluru',
+          state: 'Karnataka',
+          country: 'India',
+          sharePercentage: 100,
+          documentType: 'Aadhaar',
+          documentNumber: '1234',
+        },
+      ],
     },
   },
 } as any;

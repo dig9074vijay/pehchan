@@ -310,6 +310,137 @@ export class OnboardingController {
     description:
       'Update user personal information including gender, marital status, occupation, trading experience, segments, and optional family names.',
     tags: ['Profile Details'],
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['gender', 'maritalStatus', 'occupation', 'incomeSegment', 'tradingExperience', 'segments'],
+            properties: {
+              gender: {
+                type: 'string',
+                example: 'Male',
+                description: 'Allowed values: Male, Female, Non binary',
+              },
+              maritalStatus: {
+                type: 'string',
+                example: 'Single',
+                description: 'Allowed values: Married, Single, Others',
+              },
+              occupation: {
+                type: 'string',
+                example: 'Self Employed',
+                description:
+                  'Allowed values: Private Sector, Public Sector, Government Service, Business, Professional, Agriculturist, Retired, Housewife, Student, Self Employed, Others',
+              },
+              incomeSegment: {
+                type: 'string',
+                example: '5-10 Lac',
+                description: 'Allowed values: Below Rs 1 Lac, 1-5 Lac, 5-10 Lac, 10-25 Lac, 25 Lac-1 Cr, >1 Cr',
+              },
+              tradingExperience: {
+                type: 'string',
+                example: 'Between 1 to 2 years',
+                description: 'Allowed values: No experience, Below 1 year, Between 1 to 2 years, Between 2 to 5 years, More than 5 years',
+              },
+              segments: {
+                type: 'array',
+                example: ['NSE_CM', 'NSE_FO'],
+                items: {
+                  type: 'string',
+                  enum: ['NSE_CM', 'NSE_FO', 'NSE_CD', 'NSE_CO', 'BSE_CM', 'BSE_FO', 'BSE_CD', 'BSE_CO', 'MCX_COM'],
+                },
+              },
+              fatherName: { type: 'string', example: 'RAMESH SHARMA' },
+              motherName: { type: 'string', example: 'SUNITA SHARMA' },
+              spouseName: { type: 'string', example: 'PRIYA SHARMA' },
+            },
+          },
+          example: {
+            gender: 'Male',
+            maritalStatus: 'Single',
+            occupation: 'Self Employed',
+            incomeSegment: '5-10 Lac',
+            tradingExperience: 'Between 1 to 2 years',
+            segments: ['NSE_CM', 'NSE_FO'],
+            fatherName: 'RAMESH SHARMA',
+            motherName: 'SUNITA SHARMA',
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Personal details updated successfully',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'Details updated successfully' },
+                user: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', example: 'app_12345' },
+                    phone: { type: 'string', example: '9876543210' },
+                    email: { type: 'string', example: 'arjun@example.com' },
+                    gender: { type: 'string', example: 'Male' },
+                    maritalStatus: { type: 'string', example: 'Single' },
+                    occupation: { type: 'string', example: 'Self Employed' },
+                    incomeSegment: { type: 'string', example: '5-10 Lac' },
+                    tradingExperience: { type: 'string', example: 'Between 1 to 2 years' },
+                    segments: { type: 'array', items: { type: 'string' }, example: ['NSE_CM', 'NSE_FO'] },
+                    fatherName: { type: 'string', example: 'RAMESH SHARMA' },
+                    motherName: { type: 'string', example: 'SUNITA SHARMA' },
+                    currentStep: { type: 'string', example: 'personal_details' },
+                    nextStep: { type: 'string', example: 'bank_details' },
+                  },
+                },
+              },
+            },
+            example: {
+              success: true,
+              message: 'Details updated successfully',
+              user: {
+                id: 'app_12345',
+                phone: '9876543210',
+                email: 'arjun@example.com',
+                gender: 'Male',
+                maritalStatus: 'Single',
+                occupation: 'Self Employed',
+                incomeSegment: '5-10 Lac',
+                tradingExperience: 'Between 1 to 2 years',
+                segments: ['NSE_CM', 'NSE_FO'],
+                fatherName: 'RAMESH SHARMA',
+                motherName: 'SUNITA SHARMA',
+                currentStep: 'personal_details',
+                nextStep: 'bank_details',
+              },
+            },
+          },
+        },
+      },
+      400: {
+        description: 'Invalid details',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: false },
+                message: { type: 'string', example: 'Invalid gender value' },
+              },
+            },
+            example: {
+              success: false,
+              message: 'Invalid gender value',
+            },
+          },
+        },
+      },
+    },
   })
   @ResponseSchema(UserResponse, { description: 'Personal details updated successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid details' })
@@ -438,6 +569,78 @@ export class OnboardingController {
     description: "Upload the user's handwritten signature image. Send as multipart/form-data with field `signature`.",
     tags: ['Profile Details'],
     requestBody: SIGNATURE_UPLOAD_BODY,
+    responses: {
+      200: {
+        description: 'Signature uploaded successfully',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'Signature uploaded successfully' },
+                data: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string', example: 'Income Proof' },
+                    formComponents: { type: 'array', items: { type: 'object' }, example: [] },
+                    avatars: { type: 'array', items: { type: 'object' }, example: [] },
+                    ctaList: { type: 'array', items: { type: 'object' }, example: [] },
+                  },
+                },
+                user: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', example: 'app_12345' },
+                    phone: { type: 'string', example: '9876543210' },
+                    email: { type: 'string', example: 'arjun@example.com' },
+                    signatureUploaded: { type: 'boolean', example: true },
+                    currentStep: { type: 'string', example: 'nominee' },
+                    nextStep: { type: 'string', example: 'nominee' },
+                  },
+                },
+              },
+            },
+            example: {
+              success: true,
+              message: 'Signature uploaded successfully',
+              data: {
+                title: 'Income Proof',
+                formComponents: [],
+                avatars: [],
+                ctaList: [],
+              },
+              user: {
+                id: 'app_12345',
+                phone: '9876543210',
+                email: 'arjun@example.com',
+                signatureUploaded: true,
+                currentStep: 'nominee',
+                nextStep: 'nominee',
+              },
+            },
+          },
+        },
+      },
+      400: {
+        description: 'Signature image is missing or invalid',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: false },
+                message: { type: 'string', example: 'Signature image is required' },
+              },
+            },
+            example: {
+              success: false,
+              message: 'Signature image is required',
+            },
+          },
+        },
+      },
+    },
   })
   @ResponseSchema(UserResponse, { description: 'Signature uploaded successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Signature image is missing or invalid' })
@@ -474,6 +677,120 @@ export class OnboardingController {
       'Add one or more nominees. Share percentages across all nominees must total 100. Guardian details required for minor nominees.',
     tags: ['Profile Details'],
     requestBody: ADD_NOMINEE_BODY,
+    responses: {
+      200: {
+        description: 'Nominees added successfully',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'Nominee added successfully' },
+                nominees: {
+                  type: 'array',
+                  items: { type: 'object' },
+                  example: [
+                    {
+                      title: 'Mr',
+                      firstName: 'Arjun',
+                      lastName: 'Sharma',
+                      phone: '9876543210',
+                      email: 'arjun.nominee@example.com',
+                      dateOfBirth: '1990-05-15',
+                      relation: 'Spouse',
+                      line1: '12 MG Road',
+                      line2: 'Apartment 3B',
+                      pincode: '560001',
+                      city: 'Bengaluru',
+                      state: 'Karnataka',
+                      country: 'India',
+                      sharePercentage: 100,
+                      documentType: 'Aadhaar',
+                      documentNumber: '1234',
+                    },
+                  ],
+                },
+                data: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string', example: 'Signature' },
+                    formComponents: { type: 'array', items: { type: 'object' }, example: [] },
+                    avatars: { type: 'array', items: { type: 'object' }, example: [] },
+                    ctaList: { type: 'array', items: { type: 'object' }, example: [] },
+                  },
+                },
+                user: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', example: 'app_12345' },
+                    phone: { type: 'string', example: '9876543210' },
+                    email: { type: 'string', example: 'arjun@example.com' },
+                    currentStep: { type: 'string', example: 'nominee' },
+                    nextStep: { type: 'string', example: 'income_proof' },
+                  },
+                },
+              },
+            },
+            example: {
+              success: true,
+              message: 'Nominee added successfully',
+              nominees: [
+                {
+                  title: 'Mr',
+                  firstName: 'Arjun',
+                  lastName: 'Sharma',
+                  phone: '9876543210',
+                  email: 'arjun.nominee@example.com',
+                  dateOfBirth: '1990-05-15',
+                  relation: 'Spouse',
+                  line1: '12 MG Road',
+                  line2: 'Apartment 3B',
+                  pincode: '560001',
+                  city: 'Bengaluru',
+                  state: 'Karnataka',
+                  country: 'India',
+                  sharePercentage: 100,
+                  documentType: 'Aadhaar',
+                  documentNumber: '1234',
+                },
+              ],
+              data: {
+                title: 'Signature',
+                formComponents: [],
+                avatars: [],
+                ctaList: [],
+              },
+              user: {
+                id: 'app_12345',
+                phone: '9876543210',
+                email: 'arjun@example.com',
+                currentStep: 'nominee',
+                nextStep: 'income_proof',
+              },
+            },
+          },
+        },
+      },
+      400: {
+        description: 'Invalid nominee data or share percentages do not total 100',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: false },
+                message: { type: 'string', example: 'Total share percentage must equal 100%' },
+              },
+            },
+            example: {
+              success: false,
+              message: 'Total share percentage must equal 100%',
+            },
+          },
+        },
+      },
+    },
   })
   @ResponseSchema(UserResponse, { description: 'Nominees added successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid nominee data or share percentages do not total 100' })
