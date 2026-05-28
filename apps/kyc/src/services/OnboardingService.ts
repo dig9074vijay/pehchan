@@ -2511,10 +2511,26 @@ export class OnboardingService {
 
       console.log(`[OnboardingService] FI status: ${fiStatus.fiRequestStatus} for application: ${applicationId}`);
 
+      const incomeProofConfig = getStepUiConfig(ONBOARDING_STEP.INCOME_PROOF) ?? {};
+
       // Update the fetch status on the application
       await this.applicationService.updateApplication(applicationId, {
         accountAggregatorFetchStatus: fiStatus.fiRequestStatus,
       });
+
+      if (fiStatus.fiRequestStatus === 'FAILED') {
+        return {
+          success: true,
+          message: 'Income proof verification failed',
+          data: {
+            fiRequestStatus: fiStatus.fiRequestStatus,
+            accounts: fiStatus.accounts,
+            isVerified: application.isIncomeProofVerified,
+            verificationFailure: incomeProofConfig.verificationFailure,
+            manualUpload: incomeProofConfig.manualUpload,
+          },
+        };
+      }
 
       // If data is ready, fetch the full financial data
       if (fiStatus.fiRequestStatus === 'READY') {

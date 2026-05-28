@@ -711,6 +711,14 @@ export class IncomeProofStatusData {
 
   @IsBoolean()
   isVerified!: boolean;
+
+  @IsOptional()
+  @IsObject()
+  verificationFailure?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsObject()
+  manualUpload?: Record<string, unknown>;
 }
 
 export class IncomeProofStatusResponse {

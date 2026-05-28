@@ -888,6 +888,21 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
     pageTitle: 'Income Verification',
     pageDescription: 'This is required for F&O trading as per regulations. Verify your income proof via your Mobile Number.',
     pageIconUrl: 'https://picsum.photos/200/300',
+    verificationFailure: {
+      pageTitle: 'Verification Failed',
+      pageDescription: 'We were unable to complete your income verification.',
+      pageIconUrl: 'https://picsum.photos/20/20',
+      ctaList: [
+        {
+          title: 'TRY AGAIN',
+          eventTitle: null,
+          type: 1,
+          isPrimary: true,
+          winzoButtonType: 2,
+        },
+      ],
+      uploadManuallyLink: 'UPLOAD MANUALLY',
+    },
     incomeVerification: {
       stepLabel: '4. INCOME VERIFICATION',
       pageTitle: 'Income Verification',
