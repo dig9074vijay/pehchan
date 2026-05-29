@@ -1374,6 +1374,16 @@ export class OnboardingService {
         return { success: false, message: 'Failed to update personal details' };
       }
 
+      const nomineeConfig = getStepUiConfig(ONBOARDING_STEP.NOMINEE);
+      const nomineeData = nomineeConfig?.addNomineeScreen
+        ? {
+            title: nomineeConfig.pageTitle ?? '',
+            formComponents: nomineeConfig.addNomineeScreen.formComponents,
+            avatars: [],
+            ctaList: nomineeConfig.addNomineeScreen.ctaList,
+          }
+        : undefined;
+
       return {
         success: true,
         message: 'Details updated successfully',
@@ -1425,17 +1435,7 @@ export class OnboardingService {
           createdAt: updatedApplication.createdAt,
           updatedAt: updatedApplication.updatedAt,
         },
-        data: (() => {
-          const nomineeConfig = getStepUiConfig(ONBOARDING_STEP.NOMINEE);
-          return nomineeConfig?.addNomineeScreen
-            ? {
-                title: nomineeConfig.pageTitle ?? '',
-                formComponents: nomineeConfig.addNomineeScreen.formComponents,
-                avatars: [],
-                ctaList: nomineeConfig.addNomineeScreen.ctaList,
-              }
-            : undefined;
-        })(),
+        data: nomineeData,
       };
     } catch (error) {
       console.error('[OnboardingService] Update personal details error:', error);
