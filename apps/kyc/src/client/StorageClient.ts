@@ -33,18 +33,23 @@ export class StorageClient {
    */
   async storeObject(bucket: string, key: string, buffer: Buffer): Promise<{ success: boolean; url: string }> {
     const objectKey = `${bucket}/${key}`;
-    await this.s3.send(
-      new PutObjectCommand({
-        Bucket: this.bucket,
-        Key: objectKey,
-        Body: buffer,
-      })
-    );
-    const url = R2_PUBLIC_DOMAIN
-      ? `https://${R2_PUBLIC_DOMAIN}/${objectKey}`
-      : `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${this.bucket}/${objectKey}`;
-    console.log(`[StorageClient] storeObject uploaded: ${url}`);
-    return { success: true, url };
+    try {
+      await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: objectKey,
+          Body: buffer,
+        })
+      );
+      const url = R2_PUBLIC_DOMAIN
+        ? `https://${R2_PUBLIC_DOMAIN}/${objectKey}`
+        : `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${this.bucket}/${objectKey}`;
+      console.log(`[StorageClient] storeObject uploaded: ${url}`);
+      return { success: true, url };
+    } catch (error) {
+      console.error('[StorageClient] storeObject failed:', error);
+      return { success: false, url: '' };
+    }
   }
 
   /**
@@ -78,13 +83,18 @@ export class StorageClient {
    */
   async deleteObject(bucket: string, key: string): Promise<{ success: boolean }> {
     const objectKey = `${bucket}/${key}`;
-    await this.s3.send(
-      new DeleteObjectCommand({
-        Bucket: this.bucket,
-        Key: objectKey,
-      })
-    );
-    return { success: true };
+    try {
+      await this.s3.send(
+        new DeleteObjectCommand({
+          Bucket: this.bucket,
+          Key: objectKey,
+        })
+      );
+      return { success: true };
+    } catch (error) {
+      console.error('[StorageClient] deleteObject failed:', error);
+      return { success: false };
+    }
   }
 
   /**
@@ -92,18 +102,23 @@ export class StorageClient {
    * Used by income-proof and other document upload flows.
    */
   async uploadDocument(path: string, buffer: Buffer): Promise<string> {
-    await this.s3.send(
-      new PutObjectCommand({
-        Bucket: this.bucket,
-        Key: path,
-        Body: buffer,
-      })
-    );
-    const url = R2_PUBLIC_DOMAIN
-      ? `https://${R2_PUBLIC_DOMAIN}/${path}`
-      : `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${this.bucket}/${path}`;
-    console.log(`[StorageClient] uploadDocument uploaded: ${url}`);
-    return url;
+    try {
+      await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: path,
+          Body: buffer,
+        })
+      );
+      const url = R2_PUBLIC_DOMAIN
+        ? `https://${R2_PUBLIC_DOMAIN}/${path}`
+        : `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${this.bucket}/${path}`;
+      console.log(`[StorageClient] uploadDocument uploaded: ${url}`);
+      return url;
+    } catch (error) {
+      console.error('[StorageClient] uploadDocument failed:', error);
+      throw error;
+    }
   }
 
   /**
