@@ -1366,8 +1366,8 @@ export class OnboardingService {
         fatherName: details.fatherName?.toUpperCase(),
         motherName: details.motherName?.toUpperCase(),
         spouseName: details.spouseName?.toUpperCase(),
-        currentStep: OnboardingStep.PERSONAL_DETAILS,
-        nextStep: OnboardingStep.BANK_DETAILS,
+        currentStep: OnboardingStep.NOMINEE,
+        nextStep: OnboardingStep.SIGNATURE,
       });
 
       if (!updatedApplication) {
