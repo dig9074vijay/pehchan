@@ -800,6 +800,62 @@ export class OnboardingController {
 
   @Post('/skip-nominee')
   @HttpCode(200)
+  @OpenAPI({
+    summary: 'Skip nominee step',
+    description: 'Skip the nominee addition step. The application advances to the signature upload step.',
+    tags: ['Profile Details'],
+    responses: {
+      200: {
+        description: 'Nominee step skipped successfully',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'Nominee step skipped successfully' },
+                data: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string', example: 'Signature' },
+                    formComponents: { type: 'array', items: { type: 'object' }, example: [] },
+                    avatars: { type: 'array', items: { type: 'object' }, example: [] },
+                    ctaList: { type: 'array', items: { type: 'object' }, example: [] },
+                  },
+                },
+                user: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', example: 'app_12345' },
+                    phone: { type: 'string', example: '9876543210' },
+                    currentStep: { type: 'string', example: 'upload_signature' },
+                    nextStep: { type: 'string', example: 'income_proof' },
+                  },
+                },
+              },
+            },
+            example: {
+              success: true,
+              message: 'Nominee step skipped successfully',
+              data: {
+                title: 'Signature',
+                formComponents: [],
+                avatars: [],
+                ctaList: [],
+              },
+              user: {
+                id: 'app_12345',
+                phone: '9876543210',
+                currentStep: 'upload_signature',
+                nextStep: 'income_proof',
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(UserResponse, { description: 'Nominee step skipped successfully' })
   public async skipNominee(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.skipNominee(user.applicationId!);
   }

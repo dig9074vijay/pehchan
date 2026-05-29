@@ -1968,8 +1968,8 @@ export class OnboardingService {
       const updatedApplication = await this.applicationService.updateApplication(applicationId, {
         signature: signatureBase64,
         signatureUploaded: true,
-        currentStep: OnboardingStep.NOMINEE,
-        nextStep: OnboardingStep.NOMINEE,
+        currentStep: OnboardingStep.INCOME_PROOF,
+        nextStep: OnboardingStep.E_SIGN_DOCUMENTS,
       });
 
       // TODO: Fire Zigment analytics event — updateZigmentEvent(phone, "NOMINEE", "")
@@ -2155,7 +2155,7 @@ export class OnboardingService {
 
       const updatedApplication = await this.applicationService.updateApplication(applicationId, {
         nominees,
-        currentStep: OnboardingStep.INCOME_PROOF,
+        currentStep: OnboardingStep.SIGNATURE,
         nextStep: OnboardingStep.INCOME_PROOF,
       });
 
@@ -2242,7 +2242,7 @@ export class OnboardingService {
       }
 
       const updatedApplication = await this.applicationService.updateApplication(applicationId, {
-        currentStep: OnboardingStep.INCOME_PROOF,
+        currentStep: OnboardingStep.SIGNATURE,
         nextStep: OnboardingStep.INCOME_PROOF,
       });
 
@@ -2258,7 +2258,7 @@ export class OnboardingService {
               nextStep: updatedApplication.nextStep,
             }
           : undefined,
-        data: getStepUiConfig(ONBOARDING_STEP.NOMINEE),
+        data: getStepUiConfig(ONBOARDING_STEP.SIGNATURE) ?? undefined,
       };
     } catch (error) {
       console.error('[OnboardingService] Skip nominee error:', error);
