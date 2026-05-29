@@ -15,11 +15,6 @@ export class StorageClient {
   private bucket: string;
 
   constructor() {
-    const missing = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'].filter((k) => !process.env[k]);
-    if (missing.length > 0) {
-      console.warn(`[StorageClient] WARNING: Missing R2 env vars: ${missing.join(', ')} — uploads will fail at runtime`);
-    }
-
     this.bucket = R2_BUCKET_NAME;
     this.s3 = new S3Client({
       region: 'auto',
@@ -57,18 +52,25 @@ export class StorageClient {
    */
   async getObject(bucket: string, key: string): Promise<{ success: boolean; buffer?: Buffer }> {
     const objectKey = `${bucket}/${key}`;
-    const response = await this.s3.send(
-      new GetObjectCommand({
-        Bucket: this.bucket,
-        Key: objectKey,
-      })
-    );
-    const stream = response.Body as Readable;
-    const chunks: Buffer[] = [];
-    for await (const chunk of stream) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    try {
+      const response = await this.s3.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: objectKey,
+        })
+      );
+      const stream = response.Body as Readable;
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      return { success: true, buffer: Buffer.concat(chunks) };
+    } catch (error: any) {
+      if (error?.name === 'NoSuchKey' || error?.$metadata?.httpStatusCode === 404) {
+        return { success: false };
+      }
+      throw error;
     }
-    return { success: true, buffer: Buffer.concat(chunks) };
   }
 
   /**
