@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Service } from 'typedi';
 import { Readable } from 'stream';
@@ -85,19 +85,6 @@ export class StorageClient {
       })
     );
     return { success: true };
-  }
-
-  /**
-   * Check whether an object exists.
-   */
-  async objectExists(bucket: string, key: string): Promise<boolean> {
-    const objectKey = `${bucket}/${key}`;
-    try {
-      await this.s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: objectKey }));
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   /**
