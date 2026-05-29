@@ -738,6 +738,144 @@ export class IncomeProofStatusResponse {
 // Swagger request body constants (for multipart/file upload endpoints)
 // ---------------------------------------------------------------------------
 
+export const PERSONAL_DETAILS_OPENAPI = {
+  summary: 'Update personal details',
+  description:
+    'Update user personal information including gender, marital status, occupation, trading experience, segments, and optional family names.',
+  tags: ['Profile Details'],
+  requestBody: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: {
+          type: 'object',
+          required: ['gender', 'maritalStatus', 'occupation', 'incomeSegment', 'tradingExperience', 'segments'],
+          properties: {
+            gender: {
+              type: 'string',
+              example: 'Male',
+              description: 'Allowed values: Male, Female, Non binary',
+            },
+            maritalStatus: {
+              type: 'string',
+              example: 'Single',
+              description: 'Allowed values: Married, Single, Others',
+            },
+            occupation: {
+              type: 'string',
+              example: 'Self Employed',
+              description:
+                'Allowed values: Private Sector, Public Sector, Government Service, Business, Professional, Agriculturist, Retired, Housewife, Student, Self Employed, Others',
+            },
+            incomeSegment: {
+              type: 'string',
+              example: '5-10 Lac',
+              description: 'Allowed values: Below Rs 1 Lac, 1-5 Lac, 5-10 Lac, 10-25 Lac, 25 Lac-1 Cr, >1 Cr',
+            },
+            tradingExperience: {
+              type: 'string',
+              example: 'Between 1 to 2 years',
+              description: 'Allowed values: No experience, Below 1 year, Between 1 to 2 years, Between 2 to 5 years, More than 5 years',
+            },
+            segments: {
+              type: 'array',
+              example: ['NSE_CM', 'NSE_FO'],
+              items: {
+                type: 'string',
+                enum: ['NSE_CM', 'NSE_FO', 'NSE_CD', 'NSE_CO', 'BSE_CM', 'BSE_FO', 'BSE_CD', 'BSE_CO', 'MCX_COM'],
+              },
+            },
+            fatherName: { type: 'string', example: 'RAMESH SHARMA' },
+            motherName: { type: 'string', example: 'SUNITA SHARMA' },
+            spouseName: { type: 'string', example: 'PRIYA SHARMA' },
+          },
+        },
+        example: {
+          gender: 'Male',
+          maritalStatus: 'Single',
+          occupation: 'Self Employed',
+          incomeSegment: '5-10 Lac',
+          tradingExperience: 'Between 1 to 2 years',
+          segments: ['NSE_CM', 'NSE_FO'],
+          fatherName: 'RAMESH SHARMA',
+          motherName: 'SUNITA SHARMA',
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Personal details updated successfully',
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: true },
+              message: { type: 'string', example: 'Details updated successfully' },
+              user: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', example: 'app_12345' },
+                  phone: { type: 'string', example: '9876543210' },
+                  email: { type: 'string', example: 'arjun@example.com' },
+                  gender: { type: 'string', example: 'Male' },
+                  maritalStatus: { type: 'string', example: 'Single' },
+                  occupation: { type: 'string', example: 'Self Employed' },
+                  incomeSegment: { type: 'string', example: '5-10 Lac' },
+                  tradingExperience: { type: 'string', example: 'Between 1 to 2 years' },
+                  segments: { type: 'array', items: { type: 'string' }, example: ['NSE_CM', 'NSE_FO'] },
+                  fatherName: { type: 'string', example: 'RAMESH SHARMA' },
+                  motherName: { type: 'string', example: 'SUNITA SHARMA' },
+                  currentStep: { type: 'string', example: 'personal_details' },
+                  nextStep: { type: 'string', example: 'bank_details' },
+                },
+              },
+            },
+          },
+          example: {
+            success: true,
+            message: 'Details updated successfully',
+            user: {
+              id: 'app_12345',
+              phone: '9876543210',
+              email: 'arjun@example.com',
+              gender: 'Male',
+              maritalStatus: 'Single',
+              occupation: 'Self Employed',
+              incomeSegment: '5-10 Lac',
+              tradingExperience: 'Between 1 to 2 years',
+              segments: ['NSE_CM', 'NSE_FO'],
+              fatherName: 'RAMESH SHARMA',
+              motherName: 'SUNITA SHARMA',
+              currentStep: 'personal_details',
+              nextStep: 'bank_details',
+            },
+          },
+        },
+      },
+    },
+    400: {
+      description: 'Invalid details',
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: false },
+              message: { type: 'string', example: 'Invalid gender value' },
+            },
+          },
+          example: {
+            success: false,
+            message: 'Invalid gender value',
+          },
+        },
+      },
+    },
+  },
+} as any;
+
 export const SIGNATURE_UPLOAD_BODY = {
   required: true,
   content: {
