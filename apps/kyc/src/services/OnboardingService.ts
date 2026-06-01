@@ -1310,7 +1310,7 @@ export class OnboardingService {
     success: boolean;
     message: string;
     user?: any;
-    data?: { title: string; formComponents: any[]; avatars: any[]; ctaList: any[] };
+    data?: { title: string; stepLabel: string; selectionScreen?: any; addNomineeScreen?: any };
   }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
@@ -1375,12 +1375,12 @@ export class OnboardingService {
       }
 
       const nomineeConfig = getStepUiConfig(ONBOARDING_STEP.NOMINEE);
-      const nomineeData = nomineeConfig?.addNomineeScreen
+      const nomineeData = nomineeConfig
         ? {
             title: nomineeConfig.pageTitle ?? '',
-            formComponents: nomineeConfig.addNomineeScreen.formComponents,
-            avatars: [],
-            ctaList: nomineeConfig.addNomineeScreen.ctaList,
+            stepLabel: nomineeConfig.stepLabel ?? '',
+            selectionScreen: nomineeConfig.selectionScreen ?? undefined,
+            addNomineeScreen: nomineeConfig.addNomineeScreen ?? undefined,
           }
         : undefined;
 
