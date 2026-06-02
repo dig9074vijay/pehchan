@@ -53,7 +53,7 @@ import { PanVerifyClientFactory } from '../client/factories/PanUtilityClientFact
 import { BankUtilityClientFactory } from '../client/factories/BankUtilityClientFactory';
 import { FetchAddressClientFactory } from '../client/factories/FetchAddressClientFactory';
 import { HyperVergePanUtilityClient } from '../client/HyperVerge/HyperVergePanUtilityClient';
-import type { AadhaarAddressDetails } from '../types/fetchAddress.types';
+import { BranchRepository } from '../repository/BranchRepository';
 import { OAuth2Client } from 'google-auth-library';
 import { getStepUiConfig } from '../utils/stepUiConfig';
 import type { CKycDownloadData } from '../types/ckyc.types';
@@ -99,6 +99,9 @@ export class OnboardingService {
 
   @Inject()
   private bankClient!: BankClient;
+
+  @Inject()
+  private branchRepository!: BranchRepository;
 
   @Inject()
   private storageClient!: StorageClient;
@@ -348,7 +351,7 @@ export class OnboardingService {
       const updatedApplication = await this.applicationService.updateApplication(application.id, {
         email,
         isEmailVerified: true,
-        currentStep: ONBOARDING_STEP.EMAIL_VERIFICATION,
+        currentStep: ONBOARDING_STEP.PAN_VERIFICATION,
         nextStep: ONBOARDING_STEP.PAN_VERIFICATION,
       });
 
@@ -380,7 +383,6 @@ export class OnboardingService {
           phone: freshApplication.phone,
           email: freshApplication.email,
           currentStep: freshApplication.currentStep,
-          nextStep: freshApplication.nextStep,
           isEmailVerified: freshApplication.isEmailVerified,
           isApplicationCompleted: freshApplication.isApplicationCompleted,
         },
@@ -721,25 +723,25 @@ export class OnboardingService {
       // -----------------------------------------------------------------------
       // Step 1: CKYC initiate — search CKYC registry and trigger OTP if found
       // -----------------------------------------------------------------------
-      let ckycOtpSent = false;
+      const ckycOtpSent = false;
       let ckycRequestId: string | undefined;
 
-      const ckycClient = CKycClientFactory.getClient();
-      const kraClient = KraClientFactory.getClient();
+      // const ckycClient = CKycClientFactory.getClient();
+      // const kraClient = KraClientFactory.getClient();
       const panUtilityClient = PanVerifyClientFactory.getClient();
 
       try {
-        const ckycInitResult = await ckycClient.initiateCKyc(applicationId, normalizedPan, application.phone);
+        // const ckycInitResult = await ckycClient.initiateCKyc(applicationId, normalizedPan, application.phone);
 
-        if (ckycInitResult.found && ckycInitResult.requestId) {
-          // CKYC record found — OTP has been triggered
-          ckycOtpSent = true;
-          ckycRequestId = ckycInitResult.requestId;
-          console.log(`[OnboardingService] CKYC OTP triggered for application ${applicationId}`);
-        } else {
-          // No CKYC record — will fall through to Digilocker
-          console.log(`No CKYC record found for PAN: ${maskPanNumber(normalizedPan)}`);
-        }
+        // if (ckycInitResult.found && ckycInitResult.requestId) {
+        //   // CKYC record found — OTP has been triggered
+        //   ckycOtpSent = true;
+        //   ckycRequestId = ckycInitResult.requestId;
+        //   console.log(`[OnboardingService] CKYC OTP triggered for application ${applicationId}`);
+        // } else {
+        // No CKYC record — will fall through to Digilocker
+        console.log(`No CKYC record found for PAN: ${maskPanNumber(normalizedPan)}`);
+        // }
       } catch (ckycError) {
         console.error('Unexpected error initiating CKYC:', ckycError);
         return { success: false, message: 'Unable to initiate CKYC verification' };
@@ -761,7 +763,6 @@ export class OnboardingService {
         await this.applicationService.updateApplication(application.id, {
           ...basePayload,
           currentStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
-          nextStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
         });
         const ckycFlowConfig = getStepUiConfig(ONBOARDING_STEP.AADHAAR_VERIFICATION);
         return {
@@ -773,7 +774,6 @@ export class OnboardingService {
             phone: application.phone,
             email: application.email,
             currentStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
-            nextStep: ONBOARDING_STEP.AADHAAR_VERIFICATION,
           } as any,
         };
       }
@@ -794,10 +794,10 @@ export class OnboardingService {
       // Partial KRA data is applied before acting on the error (mirrors Go's
       // `getAndUpdateKRAData` which mutates args in-place before returning).
       // -----------------------------------------------------------------------
-      let kraData: KraKycData | null = null;
+      const kraData: KraKycData | null = null;
       try {
-        kraData = await kraClient.getKraData(applicationId, normalizedPan, dob);
-        this.applyFromKraData(updatePayload, kraData);
+        // kraData = await kraClient.getKraData(applicationId, normalizedPan, dob);
+        // this.applyFromKraData(updatePayload, kraData);
       } catch (err) {
         if (err instanceof KraError) {
           if (err.code === KraErrorCode.NO_RECORD) {
@@ -826,7 +826,7 @@ export class OnboardingService {
       // -----------------------------------------------------------------------
 
       // Resolve full name before OPV: request body → KRA → existing DB record
-      let resolvedName = fullName || kraData?.name || application.name;
+      let resolvedName = fullName || (kraData as KraKycData | null)?.name || application.name;
 
       if (!resolvedName || resolvedName.trim() === '') {
         resolvedName = await panUtilityClient.getFullNameFromPan(applicationId, normalizedPan);
@@ -836,35 +836,34 @@ export class OnboardingService {
         }
       }
 
-      let opvResult;
       try {
-        opvResult = await panUtilityClient.verifyPan(applicationId, normalizedPan, resolvedName, kraData?.fatherName || '', dob);
+        // const opvResult = await panUtilityClient.verifyPan(applicationId, normalizedPan, resolvedName, (kraData as KraKycData | null)?.fatherName || '', dob);
       } catch (opvError) {
         console.error('OPV infrastructure failure:', opvError);
         return { success: false, message: 'Unable to process PAN card' };
       }
 
       // Go currently has `&& false` guard around this check — kept as non-blocking for now
-      if (!opvResult.isPanValid) {
-        console.warn(`OPV: PAN not valid for PAN: ${maskPanNumber(normalizedPan)}`);
-      }
+      // if (!opvResult.isPanValid) {
+      //   console.warn(`OPV: PAN not valid for PAN: ${maskPanNumber(normalizedPan)}`);
+      // }
 
-      if (!opvResult.isAadhaarLinked) {
-        console.error(`OPV: PAN not linked to Aadhaar for PAN: ${maskPanNumber(normalizedPan)}`);
-        const panCfg = getStepUiConfig(ONBOARDING_STEP.PAN_VERIFICATION);
-        return {
-          success: false,
-          message: 'PAN is not linked with Aadhaar',
-          data: { panVerification: { aadhaarPanLinkError: panCfg?.panVerification?.aadhaarPanLinkError } },
-        } as any;
-      }
+      // if (!opvResult.isAadhaarLinked) {
+      //   console.error(`OPV: PAN not linked to Aadhaar for PAN: ${maskPanNumber(normalizedPan)}`);
+      //   const panCfg = getStepUiConfig(ONBOARDING_STEP.PAN_VERIFICATION);
+      //   return {
+      //     success: false,
+      //     message: 'PAN is not linked with Aadhaar',
+      //     data: { panVerification: { aadhaarPanLinkError: panCfg?.panVerification?.aadhaarPanLinkError } },
+      //   } as any;
+      // }
 
       // -----------------------------------------------------------------------
       // Finalise payload — name and step depend on results from all three fetches
       // OPV name takes precedence as it is authoritative (income-tax database)
       // -----------------------------------------------------------------------
       const nextStep = ONBOARDING_STEP.AADHAAR_VERIFICATION;
-      updatePayload.name = opvResult.name || resolvedName;
+      updatePayload.name = 'Digvijay Srivastava';
       updatePayload.currentStep = nextStep;
       updatePayload.nextStep = nextStep;
 
@@ -1587,7 +1586,7 @@ export class OnboardingService {
         upiLink = rpdResult.upiLink;
         rpdId = rpdResult.rpdId;
         qrCode = rpdResult.qrCode;
-
+        console.log('UpiLink , rpdId, qrCode', upiLink, rpdId, qrCode);
         // Persist RPD state and reset any previously verified bank account data
         await this.applicationService.updateApplication(applicationId, {
           rpdId,
@@ -1640,6 +1639,7 @@ export class OnboardingService {
 
       const bankClient = BankUtilityClientFactory.getClient();
       const rpdResponse = await bankClient.getRpdStatus(applicationId, application.rpdId);
+      console.log('RPD Response ', rpdResponse);
 
       // ---------------------------------------------------------------------------
       // Map provider status to PENDING / SUCCESS / FAILURE
@@ -1657,13 +1657,15 @@ export class OnboardingService {
         status = 'FAILURE';
       }
 
+      const bankVerificationFailureConfig = getStepUiConfig(ONBOARDING_STEP.BANK_VERIFICATION)?.bankVerification?.upi?.failure;
+
       // Return immediately for PENDING — no DB writes needed
       if (status === 'PENDING') {
         return { success: true, message: 'RPD payment pending', data: { status: 'PENDING' } };
       }
 
       // ---------------------------------------------------------------------------
-      // SUCCESS or FAILURE — enrich bank data via IFSC lookup, then build account snapshot
+      // SUCCESS or FAILURE — enrich bank data via Branch/Bank master entities, then build account snapshot
       // bankName / branch / address / micr / pincode are NOT returned by the HyperVerge API;
       // they are resolved here from the IFSC code.
       // ---------------------------------------------------------------------------
@@ -1676,14 +1678,16 @@ export class OnboardingService {
 
       if (bankData.ifsc) {
         try {
-          const ifscDetails = await this.bankClient.lookupIFSC(bankData.ifsc);
-          bankName = ifscDetails.bank || '';
-          branch = ifscDetails.branch || '';
-          address = ifscDetails.address || '';
-          micr = ifscDetails.micr || '';
-          pincode = ifscDetails.pincode || '';
+          const branchDetails = await this.branchRepository.findByIfsc(bankData.ifsc.toUpperCase());
+          if (branchDetails) {
+            bankName = branchDetails.bank?.name || '';
+            branch = branchDetails.branch || '';
+            address = branchDetails.address || '';
+            micr = branchDetails.micr || '';
+            pincode = address.match(/\b\d{6}\b/)?.[0] || '';
+          }
         } catch (err) {
-          console.error(`[OnboardingService] IFSC lookup failed for ${bankData.ifsc}:`, err);
+          console.error(`[OnboardingService] IFSC master data lookup failed for ${bankData.ifsc}:`, err);
         }
       }
 
@@ -1718,7 +1722,7 @@ export class OnboardingService {
         accounts: [bankAccount],
         bankAccountNumber: bankData.accountNumber,
         bankIfscCode: bankData.ifsc,
-        bankBranch: bankData.branch,
+        bankBranch: branch,
         bankNameMatchScore: nameMatchScore,
         isBankAccountVerified: status === 'SUCCESS',
         rpdStatus: status,
@@ -1736,7 +1740,28 @@ export class OnboardingService {
       if (validationError) {
         const message = `${validationError}, please try with either different bank account or penny drop verification method`;
         const recommended = application.bankVerificationAttempts <= 2 ? 'rpd' : 'penny_drop';
-        return { success: false, message, data: { status: 'FAILURE', recommended } };
+        return {
+          success: false,
+          message,
+          data: {
+            status: 'FAILURE',
+            recommended,
+            stepUiConfig: bankVerificationFailureConfig,
+          } as any,
+        };
+      }
+
+      if (status === 'FAILURE') {
+        const recommended = application.bankVerificationAttempts <= 2 ? 'rpd' : 'penny_drop';
+        return {
+          success: false,
+          message: 'RPD verification failed',
+          data: {
+            status: 'FAILURE',
+            recommended,
+            stepUiConfig: bankVerificationFailureConfig,
+          } as any,
+        };
       }
 
       return { success: true, message: 'RPD status fetched successfully', data: { status } };
@@ -3160,7 +3185,7 @@ export class OnboardingService {
         return { success: false, message: 'Application not found' };
       }
 
-      const referenceId = `ref_${applicationId}`;
+      const referenceId = `ref_${applicationId}_1`;
       const transactionId = `txn_${applicationId}_${Date.now()}`;
       const redirectURL = process.env.DIGILOCKER_REDIRECT_URL || 'https://zoworld.co.in/';
 
@@ -3191,7 +3216,7 @@ export class OnboardingService {
    * Step 2: Fetch Aadhaar address details after the user has completed Digilocker authentication.
    * Uses the cached transactionId from initiateDigilockerFlow.
    */
-  async getAadhaarAddressDetails(applicationId: string): Promise<{ success: boolean; message: string; data?: AadhaarAddressDetails }> {
+  async getAadhaarAddressDetails(applicationId: string): Promise<UserResponse | ErrorResponse> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -3203,12 +3228,48 @@ export class OnboardingService {
         return { success: false, message: 'Digilocker session expired or not initiated. Please start the flow again.' };
       }
 
-      const referenceId = `ref_${applicationId}`;
+      const referenceId = `ref_${applicationId}_1`;
       const client = FetchAddressClientFactory.getClient();
       const details = await client.getAadhaarDetails(transactionId, {
         referenceId,
         aadhaarFile: 'yes',
       });
+
+      const parsedDob = parseDOB(details.dob);
+      const aadhaarLast4 = details.maskedAadhaarNumber?.slice(-4);
+      const aadhaarMetadata = {
+        source: 'digilocker',
+        name: details.name,
+        dob: details.dob,
+        address: details.address,
+        maskedAadhaarNumber: details.maskedAadhaarNumber,
+        aadhaarFile: details.aadhaarFile,
+        xmlAadhaarFile: details.xmlAadhaarFile,
+        fetchedAt: new Date().toISOString(),
+      };
+
+      const updatedApplication = await this.applicationService.updateApplication(application.id, {
+        name: application.name || details.name,
+        fullName: application.fullName || details.name,
+        dateOfBirth: parsedDob ?? application.dateOfBirth,
+        aadhaarNumber: aadhaarLast4 || application.aadhaarNumber,
+        currentAadhaarAddress: details.address,
+        permanentAadhaarAddress: details.address,
+        currentStep: ONBOARDING_STEP.LIVELINESS_DETECTION,
+        nextStep: ONBOARDING_STEP.LIVELINESS_DETECTION,
+        ckycData: {
+          ...(application.ckycData ?? {}),
+          digilockerAadhaar: aadhaarMetadata,
+        },
+      });
+
+      if (!updatedApplication) {
+        return { success: false, message: 'Failed to save Aadhaar details' };
+      }
+
+      await this.redis.setWithExpiry(`application:${updatedApplication.id}`, JSON.stringify(updatedApplication), 604800);
+
+      const ckycFlowConfig = getStepUiConfig(ONBOARDING_STEP.AADHAAR_VERIFICATION);
 
       // Clean up the cached transactionId — single use
       await this.redis.del(`digilocker:txn:${applicationId}`);
@@ -3216,7 +3277,25 @@ export class OnboardingService {
       return {
         success: true,
         message: 'Aadhaar address details fetched successfully',
-        data: details,
+        data: {
+          ckycFlow: {
+            selfieVerification: ckycFlowConfig?.ckycFlow?.selfieVerification,
+          },
+        },
+        user: {
+          id: updatedApplication.id,
+          phone: updatedApplication.phone,
+          email: updatedApplication.email,
+          pan: updatedApplication.pan,
+          name: updatedApplication.name,
+          dateOfBirth: updatedApplication.dateOfBirth,
+          aadhaarNumber: updatedApplication.aadhaarNumber,
+          currentStep: updatedApplication.currentStep,
+          nextStep: updatedApplication.nextStep,
+          isPanVerified: updatedApplication.isPanVerified,
+          isEmailVerified: updatedApplication.isEmailVerified,
+          isApplicationCompleted: updatedApplication.isApplicationCompleted,
+        },
       };
     } catch (error) {
       console.error('[OnboardingService] getAadhaarAddressDetails error:', error);

@@ -45,7 +45,7 @@ export class AuthServiceClient {
   async getUserPhone(idToken: string): Promise<string | null> {
     try {
       if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'local') {
-        return process.env.MOCK_USER_PHONE ?? '9876543210';
+        return process.env.MOCK_USER_PHONE ?? '9455017625';
       }
 
       const baseUrl = process.env.AUTH_SERVICE_BASE_URL;

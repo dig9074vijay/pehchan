@@ -25,7 +25,6 @@ import {
   SIGNATURE_UPLOAD_BODY,
   ADD_NOMINEE_BODY,
   DigilockerStartResponse,
-  DigilockerAadhaarDetailsResponse,
 } from '../dto/common.dto';
 
 @Service()
@@ -845,12 +844,12 @@ The session is valid for 30 minutes.`,
 
 Call this endpoint after the user has been redirected back from Digilocker (i.e. after calling **POST /user/digilocker/start** and the user has authenticated).
 
-The session (transactionId) is single-use and is invalidated after a successful fetch.`,
+The session (transactionId) is single-use and is invalidated after a successful fetch. The relevant Aadhaar details are persisted, the user is advanced to selfie verification, and selfie screen data is returned.`,
     tags: ['CKYC / Aadhaar verification'],
   })
-  @ResponseSchema(DigilockerAadhaarDetailsResponse, { description: 'Aadhaar details fetched successfully' })
+  @ResponseSchema(UserResponse, { description: 'Aadhaar details saved and selfie verification data returned' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Session expired or not initiated' })
-  public async getAadhaarAddressDetails(@CurrentUser() user: UserPayload): Promise<DigilockerAadhaarDetailsResponse | ErrorResponse> {
+  public async getAadhaarAddressDetails(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.getAadhaarAddressDetails(user.applicationId!);
   }
 }

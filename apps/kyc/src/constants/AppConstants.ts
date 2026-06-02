@@ -18,6 +18,7 @@ export const ONBOARDING_STEP = {
   AADHAAR_VERIFICATION: 'aadhaar_verification',
   PAN_IMAGE_UPLOAD: 'pan_image_upload',
   PERSONAL_DETAILS: 'personal_details',
+  BANK_VERIFICATION: 'bank_verification',
   BANK_DETAILS: 'bank_details',
   LIVELINESS_DETECTION: 'liveliness_detection',
   DECLARATION: 'declaration',

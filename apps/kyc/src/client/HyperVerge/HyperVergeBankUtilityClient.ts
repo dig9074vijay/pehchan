@@ -108,6 +108,8 @@ interface HyperVergeRpdStatusResponse {
   };
 }
 
+const HYPERVERGE_RPD_VENDOR = 'yesBankRPD';
+
 // ---------------------------------------------------------------------------
 // Client
 // ---------------------------------------------------------------------------
@@ -137,6 +139,9 @@ export class HyperVergeBankUtilityClient extends BaseBankUtilityClient {
   protected buildCreateRpdRequest(request: HttpRequest, applicationId: string): HttpRequest {
     request.method = HttpMethod.POST;
     request.headers = { ...request.headers, transactionId: applicationId };
+    const payload = { rpdVendor: HYPERVERGE_RPD_VENDOR };
+    (request as HttpRequest & { body?: unknown }).body = payload;
+    request.data = payload;
     return request;
   }
 
@@ -164,7 +169,10 @@ export class HyperVergeBankUtilityClient extends BaseBankUtilityClient {
   protected buildGetRpdStatusRequest(request: HttpRequest, applicationId: string, rpdId: string): HttpRequest {
     request.method = HttpMethod.POST;
     request.headers = { ...request.headers, transactionId: applicationId };
-    request.data = { verificationId: rpdId };
+    request.data = {
+      verificationId: rpdId,
+      rpdVendor: HYPERVERGE_RPD_VENDOR,
+    };
     return request;
   }
 

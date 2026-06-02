@@ -197,6 +197,93 @@ export interface StepUiConfig {
       };
     };
   };
+  bankVerification?: {
+    upi?: {
+      pageTitle?: string;
+      pageDescription?: string;
+      pageIconUrl?: string;
+      stepper?: { currentStep: number; totalSteps: number };
+      secondaryAction?: { text: string; action: string };
+      cta?: { text: string; type: number; action: string };
+      loader?: {
+        enabled: boolean;
+        overlayOpacity: number;
+        loaderType: string;
+        title: string;
+        subtitle: string;
+        dismissible: boolean;
+      };
+      failure?: {
+        pageTitle?: string;
+        pageDescription?: string;
+        illustrationUrl?: string;
+        troubleshooting?: { title: string; points: string[] };
+        primaryCta?: { text: string; type: number; action: string };
+        secondaryAction?: { text: string; action: string };
+      };
+    };
+    manual?: {
+      selectBank?: {
+        pageTitle?: string;
+        stepLabel?: string;
+        searchPlaceholder?: string;
+        popularBanksTitle?: string;
+        allBanksTitle?: string;
+        cta?: { text: string; type: number; action: string };
+        bankList?: {
+          showPopularBanks: boolean;
+          enableSearch: boolean;
+          bankTileStyle: string;
+          searchableFields: string[];
+        };
+      };
+      searchBankBranch?: {
+        pageTitle?: string;
+        selectedBankChip?: { show: boolean };
+        searchPlaceholder?: string;
+        cta?: { text: string; type: number; action: string };
+        branchList?: {
+          searchableFields: string[];
+          itemTemplate?: { title: string; subtitle: string };
+        };
+      };
+      confirmBankDetails?: {
+        bottomSheet: boolean;
+        title: string;
+        fields: Array<{ label: string; value: string }>;
+        primaryCta?: { text: string; type: number; action: string };
+        secondaryAction?: { text: string; action: string };
+      };
+      enterBankDetails?: {
+        pageTitle?: string;
+        selectedBankChip?: { show: boolean };
+        fields?: {
+          accountNumber?: { label: string; placeholderText: string; keyboardType: string };
+          upiId?: { label: string; placeholderText: string; keyboardType: string };
+        };
+        helperText?: string;
+        validation?: {
+          accountNumber?: { regex: string; errorText: string };
+          upiId?: { regex: string; errorText: string };
+        };
+        cta?: { text: string; type: number; action: string };
+      };
+      verificationLoader?: {
+        enabled: boolean;
+        overlayOpacity: number;
+        loaderType: string;
+        dismissible: boolean;
+      };
+      failure?: {
+        pageTitle?: string;
+        pageDescription?: string;
+        illustrationUrl?: string;
+        troubleshooting?: { title: string; points: string[] };
+        primaryCta?: { text: string; type: number; action: string };
+        secondaryAction?: { text: string; action: string };
+      };
+    };
+  };
 }
 
 const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
@@ -500,6 +587,187 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
       cta: {
         text: 'SAVE & CONTINUE',
         type: 0,
+      },
+    },
+  },
+
+  [ONBOARDING_STEP.BANK_VERIFICATION]: {
+    bankVerification: {
+      upi: {
+        pageTitle: 'Verify Bank Account',
+        pageDescription: 'Pay ₹1 from your bank account you wish to link via UPI. The amount will be refunded in 2 business days.',
+        pageIconUrl: 'https://cdn.example.com/assets/kyc/bank-verification-upi.png',
+        stepper: {
+          currentStep: 2,
+          totalSteps: 5,
+        },
+        secondaryAction: {
+          text: 'VERIFY MANUALLY',
+          action: 'manual_verification',
+        },
+        cta: {
+          text: 'VERIFY USING UPI',
+          type: 1,
+          action: 'initiate_upi_verification',
+        },
+        loader: {
+          enabled: true,
+          overlayOpacity: 0.65,
+          loaderType: 'spinner',
+          title: 'Please wait while your payment is being verified.',
+          subtitle: 'You will be redirected automatically',
+          dismissible: false,
+        },
+        failure: {
+          pageTitle: 'Verification Failed',
+          pageDescription: 'The bank details you entered may be incorrect, inactive, or temporarily unavailable.',
+          illustrationUrl: 'https://cdn.example.com/assets/kyc/verification-failed.png',
+          troubleshooting: {
+            title: 'How to fix this',
+            points: ['Ensure the UPI ID is correct', 'Make sure the bank account is active'],
+          },
+          primaryCta: {
+            text: 'TRY AGAIN',
+            type: 1,
+            action: 'retry_upi_verification',
+          },
+          secondaryAction: {
+            text: 'VERIFY USING UPI',
+            action: 'navigate_to_upi_verification',
+          },
+        },
+      },
+      manual: {
+        selectBank: {
+          pageTitle: 'Select your Bank',
+          stepLabel: '2. BANK VERIFICATION',
+          searchPlaceholder: 'Search',
+          popularBanksTitle: 'Popular banks',
+          allBanksTitle: 'All Banks',
+          cta: {
+            text: 'NEXT',
+            type: 1,
+            action: 'select_bank_continue',
+          },
+          bankList: {
+            showPopularBanks: true,
+            enableSearch: true,
+            bankTileStyle: 'outlined',
+            searchableFields: ['bankName'],
+          },
+        },
+        searchBankBranch: {
+          pageTitle: 'Select your Bank',
+          selectedBankChip: {
+            show: true,
+          },
+          searchPlaceholder: 'Search your bank’s IFSC',
+          cta: {
+            text: 'NEXT',
+            type: 1,
+            action: 'select_branch_continue',
+          },
+          branchList: {
+            searchableFields: ['ifsc', 'branchName', 'city'],
+            itemTemplate: {
+              title: '${city} - ${ifsc}',
+              subtitle: '${branchName} | ${address}',
+            },
+          },
+        },
+        confirmBankDetails: {
+          bottomSheet: true,
+          title: 'Your Bank Details',
+          fields: [
+            {
+              label: 'IFSC Code',
+              value: '${ifscCode}',
+            },
+            {
+              label: 'Address',
+              value: '${address}',
+            },
+            {
+              label: 'City',
+              value: '${city}',
+            },
+            {
+              label: 'District',
+              value: '${district}',
+            },
+            {
+              label: 'State',
+              value: '${state}',
+            },
+          ],
+          primaryCta: {
+            text: 'LOOKS GOOD',
+            type: 1,
+            action: 'confirm_bank_details',
+          },
+          secondaryAction: {
+            text: 'NOT MY BANK',
+            action: 'edit_bank_selection',
+          },
+        },
+        enterBankDetails: {
+          pageTitle: 'Select your Bank',
+          selectedBankChip: {
+            show: true,
+          },
+          fields: {
+            accountNumber: {
+              label: 'Account Number *',
+              placeholderText: 'Enter account number',
+              keyboardType: 'numeric',
+            },
+            upiId: {
+              label: 'UPI ID / VPA',
+              placeholderText: 'Enter UPI ID',
+              keyboardType: 'email-address',
+            },
+          },
+          helperText: 'We will transfer ₹1 to your account to verify.',
+          validation: {
+            accountNumber: {
+              regex: '^[0-9]{9,18}$',
+              errorText: 'Please enter valid account details',
+            },
+            upiId: {
+              regex: '^[a-zA-Z0-9.\\-_]{2,256}@[a-zA-Z]{2,64}$',
+              errorText: 'Please enter a valid UPI ID',
+            },
+          },
+          cta: {
+            text: 'NEXT',
+            type: 1,
+            action: 'manual_bank_verification',
+          },
+        },
+        verificationLoader: {
+          enabled: true,
+          overlayOpacity: 0.7,
+          loaderType: 'spinner',
+          dismissible: false,
+        },
+        failure: {
+          pageTitle: 'Verification Failed',
+          pageDescription: 'The bank details you entered may be incorrect, inactive, or temporarily unavailable.',
+          illustrationUrl: 'https://cdn.example.com/assets/kyc/verification-failed.png',
+          troubleshooting: {
+            title: 'How to fix this',
+            points: ['Ensure the UPI ID is correct', 'Make sure the bank account is active'],
+          },
+          primaryCta: {
+            text: 'TRY AGAIN',
+            type: 1,
+            action: 'retry_manual_bank_verification',
+          },
+          secondaryAction: {
+            text: 'VERIFY USING UPI',
+            action: 'navigate_to_upi_verification',
+          },
+        },
       },
     },
   },

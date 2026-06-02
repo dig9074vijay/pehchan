@@ -57,7 +57,6 @@ export class KYCController {
     description:
       'Uses middleware-injected user context and id-token to resolve the phone number, then returns the existing application or creates a new one with email-verification as the first step',
     tags: ['Application'],
-    security: [],
   })
   public async getOrCreateApplication(@CurrentUser() user: UserPayload, @Req() request: IdTokenRequest): Promise<any> {
     try {

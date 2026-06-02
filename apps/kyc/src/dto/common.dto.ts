@@ -130,7 +130,7 @@ export class OTPVerifiedUser {
   currentStep!: string;
 
   @IsString()
-  nextStep!: string;
+  nextStep?: string;
 
   @IsString()
   @IsOptional()
