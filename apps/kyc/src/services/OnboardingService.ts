@@ -1946,27 +1946,13 @@ export class OnboardingService {
         return { success: false, validationError: true, message: 'Max signature file supported is 4MB' };
       }
 
-      // Base64 data URI handling — if client sends a data URI instead of raw bytes (matches Go)
-      let processedBuffer = signatureBuffer;
-      const bufferStr = signatureBuffer.toString('utf8');
-      if (bufferStr.includes('base64')) {
-        const base64Data = bufferStr.split(',')[1];
-        if (!base64Data) {
-          return { success: false, validationError: true, message: 'Unable to read signature file' };
-        }
-        processedBuffer = Buffer.from(base64Data, 'base64');
-      }
-
       // TODO: Image optimization (resize to max width, Q=80 JPEG re-encode) — requires vips/sharp integration (matches Go utils.OptimizeImage)
 
       // Store signature to object storage
-      await this.storageClient.storeObject('signatures', applicationId, processedBuffer);
-
-      // Store base64 in DB for downstream use (CKYC/KRA document submission)
-      const signatureBase64 = processedBuffer.toString('base64');
+      const { url: signatureUrl } = await this.storageClient.storeObject('signatures', applicationId, signatureBuffer);
 
       const updatedApplication = await this.applicationService.updateApplication(applicationId, {
-        signature: signatureBase64,
+        signature: signatureUrl,
         signatureUploaded: true,
         currentStep: OnboardingStep.INCOME_PROOF,
         nextStep: OnboardingStep.E_SIGN_DOCUMENTS,
