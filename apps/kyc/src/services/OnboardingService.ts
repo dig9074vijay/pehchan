@@ -48,6 +48,7 @@ import { NotificationClient } from '../client/NotificationClient';
 import { OTPClient } from '../client/OTPClient';
 import { OTP_CHANNELS, ONBOARDING_STEP, PAN_VERIFICATION_MODE } from '../constants/AppConstants';
 import { CKycClientFactory } from '../client/factories/CKycClientFactory';
+import { getStepUiConfig } from '../utils/stepUiConfig';
 import { KraClientFactory } from '../client/factories/KraClientFactory';
 import { PanVerifyClientFactory } from '../client/factories/PanUtilityClientFactory';
 import { BankUtilityClientFactory } from '../client/factories/BankUtilityClientFactory';
@@ -55,7 +56,6 @@ import { FetchAddressClientFactory } from '../client/factories/FetchAddressClien
 import { HyperVergePanUtilityClient } from '../client/HyperVerge/HyperVergePanUtilityClient';
 import { BranchRepository } from '../repository/BranchRepository';
 import { OAuth2Client } from 'google-auth-library';
-import { getStepUiConfig } from '../utils/stepUiConfig';
 import type { CKycDownloadData } from '../types/ckyc.types';
 import { CKycError } from '../classes/CKycError';
 import { KraError } from '../classes/KraError';
@@ -1304,7 +1304,15 @@ export class OnboardingService {
   /**
    * Update Personal Details
    */
-  async updatePersonalDetails(applicationId: string, details: PersonalDetails): Promise<{ success: boolean; message: string; user?: any }> {
+  async updatePersonalDetails(
+    applicationId: string,
+    details: PersonalDetails
+  ): Promise<{
+    success: boolean;
+    message: string;
+    user?: any;
+    data?: { title: string; stepLabel: string; selectionScreen?: any; addNomineeScreen?: any };
+  }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1359,13 +1367,23 @@ export class OnboardingService {
         fatherName: details.fatherName?.toUpperCase(),
         motherName: details.motherName?.toUpperCase(),
         spouseName: details.spouseName?.toUpperCase(),
-        currentStep: OnboardingStep.PERSONAL_DETAILS,
-        nextStep: OnboardingStep.BANK_DETAILS,
+        currentStep: OnboardingStep.NOMINEE,
+        nextStep: OnboardingStep.SIGNATURE,
       });
 
       if (!updatedApplication) {
         return { success: false, message: 'Failed to update personal details' };
       }
+
+      const nomineeConfig = getStepUiConfig(ONBOARDING_STEP.NOMINEE);
+      const nomineeData = nomineeConfig
+        ? {
+            title: nomineeConfig.pageTitle ?? '',
+            stepLabel: nomineeConfig.stepLabel ?? '',
+            selectionScreen: nomineeConfig.selectionScreen ?? undefined,
+            addNomineeScreen: nomineeConfig.addNomineeScreen ?? undefined,
+          }
+        : undefined;
 
       return {
         success: true,
@@ -1418,6 +1436,7 @@ export class OnboardingService {
           createdAt: updatedApplication.createdAt,
           updatedAt: updatedApplication.updatedAt,
         },
+        data: nomineeData,
       };
     } catch (error) {
       console.error('[OnboardingService] Update personal details error:', error);
@@ -1609,6 +1628,7 @@ export class OnboardingService {
           id: rpdId,
           intentLink: upiLink,
           qrCode,
+          labels: getStepUiConfig(ONBOARDING_STEP.PERSONAL_DETAILS) ?? undefined,
         },
       };
     } catch (error) {
@@ -1764,7 +1784,14 @@ export class OnboardingService {
         };
       }
 
-      return { success: true, message: 'RPD status fetched successfully', data: { status } };
+      return {
+        success: true,
+        message: 'RPD status fetched successfully',
+        data: {
+          status,
+          labels: getStepUiConfig(ONBOARDING_STEP.PERSONAL_DETAILS) ?? undefined,
+        },
+      };
     } catch (error) {
       console.error('[OnboardingService] Get RPD status error:', error);
       return { success: false, message: 'Failed to get RPD status' };
@@ -1922,7 +1949,7 @@ export class OnboardingService {
   async uploadSignature(
     applicationId: string,
     signatureBuffer: Buffer
-  ): Promise<{ success: boolean; message: string; validationError?: boolean; user?: any }> {
+  ): Promise<{ success: boolean; message: string; validationError?: boolean; user?: any; data?: any }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -1946,30 +1973,16 @@ export class OnboardingService {
         return { success: false, validationError: true, message: 'Max signature file supported is 4MB' };
       }
 
-      // Base64 data URI handling — if client sends a data URI instead of raw bytes (matches Go)
-      let processedBuffer = signatureBuffer;
-      const bufferStr = signatureBuffer.toString('utf8');
-      if (bufferStr.includes('base64')) {
-        const base64Data = bufferStr.split(',')[1];
-        if (!base64Data) {
-          return { success: false, validationError: true, message: 'Unable to read signature file' };
-        }
-        processedBuffer = Buffer.from(base64Data, 'base64');
-      }
-
       // TODO: Image optimization (resize to max width, Q=80 JPEG re-encode) — requires vips/sharp integration (matches Go utils.OptimizeImage)
 
       // Store signature to object storage
-      await this.storageClient.storeObject('signatures', applicationId, processedBuffer);
-
-      // Store base64 in DB for downstream use (CKYC/KRA document submission)
-      const signatureBase64 = processedBuffer.toString('base64');
+      const { url: signatureUrl } = await this.storageClient.storeObject('signatures', applicationId, signatureBuffer);
 
       const updatedApplication = await this.applicationService.updateApplication(applicationId, {
-        signature: signatureBase64,
+        signature: signatureUrl,
         signatureUploaded: true,
-        currentStep: OnboardingStep.NOMINEE,
-        nextStep: OnboardingStep.NOMINEE,
+        currentStep: OnboardingStep.INCOME_PROOF,
+        nextStep: OnboardingStep.E_SIGN_DOCUMENTS,
       });
 
       // TODO: Fire Zigment analytics event — updateZigmentEvent(phone, "NOMINEE", "")
@@ -1977,6 +1990,7 @@ export class OnboardingService {
       return {
         success: true,
         message: 'Signature uploaded successfully',
+        data: getStepUiConfig(ONBOARDING_STEP.INCOME_PROOF) ?? undefined,
         user: {
           id: updatedApplication!.id,
           phone: updatedApplication!.phone,
@@ -2002,6 +2016,7 @@ export class OnboardingService {
           aadhaarNumber: updatedApplication!.aadhaarNumber,
           locationCapturedAt: updatedApplication!.locationCapturedAt,
           ipAddress: updatedApplication!.ipAddress,
+          contractNotePreference: updatedApplication!.contractNotePreference,
           settlementTimeFrame: updatedApplication!.settlementTimeFrame,
           incomeProofDocumentType: updatedApplication!.incomeProofDocumentType,
           referredBy: updatedApplication!.referredBy,
@@ -2035,7 +2050,16 @@ export class OnboardingService {
   /**
    * Add Nominee
    */
-  async addNominee(applicationId: string, nominees: Nominee[]): Promise<any> {
+  async addNominee(
+    applicationId: string,
+    nominees: Nominee[]
+  ): Promise<{
+    success: boolean;
+    message: string;
+    nominees?: any[];
+    user?: any;
+    data?: any;
+  }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -2144,7 +2168,7 @@ export class OnboardingService {
 
       const updatedApplication = await this.applicationService.updateApplication(applicationId, {
         nominees,
-        currentStep: OnboardingStep.INCOME_PROOF,
+        currentStep: OnboardingStep.SIGNATURE,
         nextStep: OnboardingStep.INCOME_PROOF,
       });
 
@@ -2157,6 +2181,7 @@ export class OnboardingService {
         success: true,
         message: 'Nominee added successfully',
         nominees,
+        data: getStepUiConfig(ONBOARDING_STEP.SIGNATURE) ?? undefined,
         user: {
           id: updatedApplication.id,
           phone: updatedApplication.phone,
@@ -2217,7 +2242,7 @@ export class OnboardingService {
   /**
    * Skip Nominee
    */
-  async skipNominee(applicationId: string): Promise<{ success: boolean; message: string; user?: any }> {
+  async skipNominee(applicationId: string): Promise<{ success: boolean; message: string; user?: any; data?: any }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application) {
@@ -2230,7 +2255,7 @@ export class OnboardingService {
       }
 
       const updatedApplication = await this.applicationService.updateApplication(applicationId, {
-        currentStep: OnboardingStep.INCOME_PROOF,
+        currentStep: OnboardingStep.SIGNATURE,
         nextStep: OnboardingStep.INCOME_PROOF,
       });
 
@@ -2246,6 +2271,7 @@ export class OnboardingService {
               nextStep: updatedApplication.nextStep,
             }
           : undefined,
+        data: getStepUiConfig(ONBOARDING_STEP.SIGNATURE) ?? undefined,
       };
     } catch (error) {
       console.error('[OnboardingService] Skip nominee error:', error);
@@ -2498,10 +2524,26 @@ export class OnboardingService {
 
       console.log(`[OnboardingService] FI status: ${fiStatus.fiRequestStatus} for application: ${applicationId}`);
 
+      const incomeProofConfig = getStepUiConfig(ONBOARDING_STEP.INCOME_PROOF) ?? {};
+
       // Update the fetch status on the application
       await this.applicationService.updateApplication(applicationId, {
         accountAggregatorFetchStatus: fiStatus.fiRequestStatus,
       });
+
+      if (fiStatus.fiRequestStatus === 'FAILED') {
+        return {
+          success: true,
+          message: 'Income proof verification failed',
+          data: {
+            fiRequestStatus: fiStatus.fiRequestStatus,
+            accounts: fiStatus.accounts,
+            isVerified: application.isIncomeProofVerified,
+            verificationFailure: incomeProofConfig.verificationFailure,
+            manualUpload: incomeProofConfig.manualUpload,
+          },
+        };
+      }
 
       // If data is ready, fetch the full financial data
       if (fiStatus.fiRequestStatus === 'READY') {

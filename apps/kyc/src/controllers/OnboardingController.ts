@@ -24,6 +24,7 @@ import {
   NomineeRequest,
   SIGNATURE_UPLOAD_BODY,
   ADD_NOMINEE_BODY,
+  PERSONAL_DETAILS_OPENAPI,
   DigilockerStartResponse,
 } from '../dto/common.dto';
 
@@ -304,12 +305,7 @@ export class OnboardingController {
 
   @Post('/personal-details')
   @HttpCode(200)
-  @OpenAPI({
-    summary: 'Update personal details',
-    description:
-      'Update user personal information including gender, marital status, occupation, trading experience, segments, and optional family names.',
-    tags: ['Profile Details'],
-  })
+  @OpenAPI(PERSONAL_DETAILS_OPENAPI)
   @ResponseSchema(UserResponse, { description: 'Personal details updated successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid details' })
   public async updatePersonalDetails(
@@ -437,6 +433,78 @@ export class OnboardingController {
     description: "Upload the user's handwritten signature image. Send as multipart/form-data with field `signature`.",
     tags: ['Profile Details'],
     requestBody: SIGNATURE_UPLOAD_BODY,
+    responses: {
+      200: {
+        description: 'Signature uploaded successfully',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'Signature uploaded successfully' },
+                data: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string', example: 'Income Proof' },
+                    formComponents: { type: 'array', items: { type: 'object' }, example: [] },
+                    avatars: { type: 'array', items: { type: 'object' }, example: [] },
+                    ctaList: { type: 'array', items: { type: 'object' }, example: [] },
+                  },
+                },
+                user: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', example: 'app_12345' },
+                    phone: { type: 'string', example: '9876543210' },
+                    email: { type: 'string', example: 'arjun@example.com' },
+                    signatureUploaded: { type: 'boolean', example: true },
+                    currentStep: { type: 'string', example: 'nominee' },
+                    nextStep: { type: 'string', example: 'nominee' },
+                  },
+                },
+              },
+            },
+            example: {
+              success: true,
+              message: 'Signature uploaded successfully',
+              data: {
+                title: 'Income Proof',
+                formComponents: [],
+                avatars: [],
+                ctaList: [],
+              },
+              user: {
+                id: 'app_12345',
+                phone: '9876543210',
+                email: 'arjun@example.com',
+                signatureUploaded: true,
+                currentStep: 'nominee',
+                nextStep: 'nominee',
+              },
+            },
+          },
+        },
+      },
+      400: {
+        description: 'Signature image is missing or invalid',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: false },
+                message: { type: 'string', example: 'Signature image is required' },
+              },
+            },
+            example: {
+              success: false,
+              message: 'Signature image is required',
+            },
+          },
+        },
+      },
+    },
   })
   @ResponseSchema(UserResponse, { description: 'Signature uploaded successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Signature image is missing or invalid' })
@@ -473,6 +541,120 @@ export class OnboardingController {
       'Add one or more nominees. Share percentages across all nominees must total 100. Guardian details required for minor nominees.',
     tags: ['Profile Details'],
     requestBody: ADD_NOMINEE_BODY,
+    responses: {
+      200: {
+        description: 'Nominees added successfully',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'Nominee added successfully' },
+                nominees: {
+                  type: 'array',
+                  items: { type: 'object' },
+                  example: [
+                    {
+                      title: 'Mr',
+                      firstName: 'Arjun',
+                      lastName: 'Sharma',
+                      phone: '9876543210',
+                      email: 'arjun.nominee@example.com',
+                      dateOfBirth: '1990-05-15',
+                      relation: 'Spouse',
+                      line1: '12 MG Road',
+                      line2: 'Apartment 3B',
+                      pincode: '560001',
+                      city: 'Bengaluru',
+                      state: 'Karnataka',
+                      country: 'India',
+                      sharePercentage: 100,
+                      documentType: 'Aadhaar',
+                      documentNumber: '1234',
+                    },
+                  ],
+                },
+                data: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string', example: 'Signature' },
+                    formComponents: { type: 'array', items: { type: 'object' }, example: [] },
+                    avatars: { type: 'array', items: { type: 'object' }, example: [] },
+                    ctaList: { type: 'array', items: { type: 'object' }, example: [] },
+                  },
+                },
+                user: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', example: 'app_12345' },
+                    phone: { type: 'string', example: '9876543210' },
+                    email: { type: 'string', example: 'arjun@example.com' },
+                    currentStep: { type: 'string', example: 'nominee' },
+                    nextStep: { type: 'string', example: 'income_proof' },
+                  },
+                },
+              },
+            },
+            example: {
+              success: true,
+              message: 'Nominee added successfully',
+              nominees: [
+                {
+                  title: 'Mr',
+                  firstName: 'Arjun',
+                  lastName: 'Sharma',
+                  phone: '9876543210',
+                  email: 'arjun.nominee@example.com',
+                  dateOfBirth: '1990-05-15',
+                  relation: 'Spouse',
+                  line1: '12 MG Road',
+                  line2: 'Apartment 3B',
+                  pincode: '560001',
+                  city: 'Bengaluru',
+                  state: 'Karnataka',
+                  country: 'India',
+                  sharePercentage: 100,
+                  documentType: 'Aadhaar',
+                  documentNumber: '1234',
+                },
+              ],
+              data: {
+                title: 'Signature',
+                formComponents: [],
+                avatars: [],
+                ctaList: [],
+              },
+              user: {
+                id: 'app_12345',
+                phone: '9876543210',
+                email: 'arjun@example.com',
+                currentStep: 'nominee',
+                nextStep: 'income_proof',
+              },
+            },
+          },
+        },
+      },
+      400: {
+        description: 'Invalid nominee data or share percentages do not total 100',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: false },
+                message: { type: 'string', example: 'Total share percentage must equal 100%' },
+              },
+            },
+            example: {
+              success: false,
+              message: 'Total share percentage must equal 100%',
+            },
+          },
+        },
+      },
+    },
   })
   @ResponseSchema(UserResponse, { description: 'Nominees added successfully' })
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Invalid nominee data or share percentages do not total 100' })
@@ -482,6 +664,62 @@ export class OnboardingController {
 
   @Post('/skip-nominee')
   @HttpCode(200)
+  @OpenAPI({
+    summary: 'Skip nominee step',
+    description: 'Skip the nominee addition step. The application advances to the signature upload step.',
+    tags: ['Profile Details'],
+    responses: {
+      200: {
+        description: 'Nominee step skipped successfully',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                message: { type: 'string', example: 'Nominee step skipped successfully' },
+                data: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string', example: 'Signature' },
+                    formComponents: { type: 'array', items: { type: 'object' }, example: [] },
+                    avatars: { type: 'array', items: { type: 'object' }, example: [] },
+                    ctaList: { type: 'array', items: { type: 'object' }, example: [] },
+                  },
+                },
+                user: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', example: 'app_12345' },
+                    phone: { type: 'string', example: '9876543210' },
+                    currentStep: { type: 'string', example: 'upload_signature' },
+                    nextStep: { type: 'string', example: 'income_proof' },
+                  },
+                },
+              },
+            },
+            example: {
+              success: true,
+              message: 'Nominee step skipped successfully',
+              data: {
+                title: 'Signature',
+                formComponents: [],
+                avatars: [],
+                ctaList: [],
+              },
+              user: {
+                id: 'app_12345',
+                phone: '9876543210',
+                currentStep: 'upload_signature',
+                nextStep: 'income_proof',
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ResponseSchema(UserResponse, { description: 'Nominee step skipped successfully' })
   public async skipNominee(@CurrentUser() user: UserPayload): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.skipNominee(user.applicationId!);
   }

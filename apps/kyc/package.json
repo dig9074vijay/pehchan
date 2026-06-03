@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@pehchan/jwt-utils": "^0.0.1",
+    "@pehchan/storage-client": "^0.0.1",
     "@types/multer": "^2.1.0",
     "axios": "^1.15.2",
     "class-transformer": "^0.5.1",

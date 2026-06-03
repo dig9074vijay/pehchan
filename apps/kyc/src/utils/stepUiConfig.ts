@@ -1,9 +1,52 @@
 import { ONBOARDING_STEP } from '../constants/AppConstants';
 
+export interface FormFieldAttributes {
+  isLocked?: boolean;
+  defaultValue: string;
+  placeholder: string;
+  title: string;
+  deeplink: string;
+  dropdownList?: { childField: any[]; isSelected: boolean; value: string; text: string }[];
+  identifierType?: number;
+  defaultId?: number;
+  horizontalComponents?: FormField[];
+}
+
+export interface FormField {
+  fieldType: number;
+  identifier: string;
+  iconUrl: string | null;
+  fieldAttributes: FormFieldAttributes;
+  isMandatory: boolean;
+}
+
+export interface CtaButton {
+  title: string;
+  eventTitle: string | null;
+  type: number;
+  isPrimary: boolean;
+  winzoButtonType: number;
+}
+
 export interface StepUiConfig {
   pageTitle?: string;
   pageDescription?: string;
   pageIconUrl?: string;
+  stepLabel?: string;
+  [key: string]: any;
+  selectionScreen?: {
+    optionAddNomineeTitle: string;
+    optionAddNomineeBadge?: string;
+    optionAddNomineeDescription?: string;
+    optionSkipTitle: string;
+    optionSkipDescription?: string;
+    cta: { text: string; type: number };
+  };
+  addNomineeScreen?: {
+    nomineeCardHeaderPrefix: string;
+    formComponents: FormField[];
+    ctaList: CtaButton[];
+  };
   panVerification?: {
     aadhaarPanLinkError?: {
       pageTitle?: string;
@@ -283,6 +326,36 @@ export interface StepUiConfig {
         secondaryAction?: { text: string; action: string };
       };
     };
+  };
+  incomeVerification?: {
+    stepLabel?: string;
+    pageTitle?: string;
+    pageDescription?: string;
+    pageIconUrl?: string;
+    footerText?: string;
+    uploadManuallyLink?: string;
+    cta?: { text: string; type: number };
+  };
+  manualUpload?: {
+    stepLabel?: string;
+    pageTitle?: string;
+    pageDescription?: string;
+    selectDocumentLabel?: string;
+    documentTypes?: Array<{ label: string; value: string; isDefault?: boolean }>;
+    uploadField?: {
+      placeholder: string;
+      acceptedFormats: string[];
+      errorText: string;
+    };
+    passwordProtected?: {
+      checkboxLabel: string;
+      passwordPlaceholder: string;
+    };
+    toastMessages?: {
+      decryptError: string;
+      success: string;
+    };
+    cta?: { text: string; type: number; loadingText?: string };
   };
 }
 
@@ -579,9 +652,11 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.PERSONAL_DETAILS]: {
-    pageTitle: 'Personal details',
+    pageTitle: 'Confirm your Profile',
     pageDescription: 'Please provide your personal details to proceed',
     pageIconUrl: 'https://picsum.photos/200/300',
+    stepLabel: '3. PROFILE DETAILS',
+    pageSubtitle: 'These details are collected as per official guidelines.',
     manual: {
       iconUrl: 'https://picsum.photos/20/20',
       cta: {
@@ -589,6 +664,36 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
         type: 0,
       },
     },
+    genderLabel: 'Select your gender',
+    genderOptions: ['Male', 'Female', 'Non Binary'],
+    genderError: 'Please select your gender to proceed',
+    fatherNameLabel: 'Father name (As per PAN Card)',
+    fatherNamePlaceholder: 'Enter Parent Name',
+    fatherNameError: "Please provide father's name",
+    occupationLabel: 'Which occupation describes you?',
+    occupationOptions: ['Business', 'Private Sector', 'Public Sector', 'Government Service', 'Professional', 'Others'],
+    occupationError: 'Please select occupation to proceed',
+    tradingExperienceLabel: 'What is your trading experience?',
+    tradingExperiencePlaceholder: 'Select trading experience',
+    tradingExperienceOptions: ['Below 1 year', '1-3 years', '3-5 years', 'Above 5 years'],
+    tradingExperienceError: 'Please select your trading experience',
+    incomeSegmentLabel: 'Your Annual Income',
+    incomeSegmentPlaceholder: 'Select income range',
+    incomeSegmentOptions: ['Less than ₹1 Lac', '1-5 Lac', '5-10 Lac', '1-25 Lac', '25 Lac-1 Cr', 'More than 1 Cr'],
+    incomeSegmentError: 'Please select your annual income',
+    segmentsLabel: 'Segment to activate',
+    segmentsOptions: ['Equity (NSE)', 'Equity (BSE)', 'F&O (NSE)', 'F&O (BSE)'],
+    segmentsError: 'Please select segment to proceed',
+    ctaConfirmAndProceed: 'CONFIRM & PROCEED',
+    termsPrefix: 'By continuing you confirm that the details and agree to the ',
+    termsLinkText: 'Standard Fees',
+    termsSuffix: ' and charges levied against your account.',
+    termsLinkKey: 'standard_fees',
+    fandoWarningModalTitle: 'Important Information Regarding Your Account',
+    fandoWarningModalBodyPrefix: 'Based on the annual income you selected (less than 1 lakh), ',
+    fandoWarningModalBodyHighlight: 'we might not be able to enable F&O segment',
+    fandoWarningModalCtaReselect: 'RESELECT INCOME',
+    fandoWarningModalCtaRemove: 'REMOVE F&O',
   },
 
   [ONBOARDING_STEP.BANK_VERIFICATION]: {
@@ -815,9 +920,11 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.SIGNATURE]: {
-    pageTitle: 'Add your signature',
+    pageTitle: 'Signature Verification',
     pageDescription: 'Draw or upload your signature for your trading account',
     pageIconUrl: 'https://picsum.photos/200/300',
+    stepLabel: '3. PROFILE DETAILS',
+    pageSubtitle: 'Provide your valid signature to verify below declarations',
     manual: {
       iconUrl: 'https://picsum.photos/20/20',
       note: 'Note: Your signature must match your official documents',
@@ -826,32 +933,278 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
         type: 0,
       },
     },
+    declarationTitle: 'By accepting, you are agreeing to the following conditions:',
+    declarationPoint1: 'No regulatory action taken against the client in past 3 years.',
+    declarationPoint2: "I'm an Indian citizen and residing in India.",
+    declarationPoint3: "I'm not a PEP (politically exposed person) or related to a PEP.",
+    runningAccountAuthLabel: 'Running Account Authorization for :',
+    runningAccountAuthOptions: ['30 Days', '60 Days', '90 Days'],
+    contractNoteLabel: 'Preferred mode to receive contract note:',
+    contractNoteOptions: ['Electronics', 'Physical'],
+    chooseSignatureTitle: 'Choose your signature',
+    drawSignatureLink: 'OR DRAW YOUR SIGNATURE',
+    drawSignatureTitle: 'Draw your signature below',
+    clearButton: 'CLEAR',
+    ctaButton: 'AGREE & PROCEED',
   },
 
   [ONBOARDING_STEP.NOMINEE]: {
-    pageTitle: 'Add nominee',
+    pageTitle: 'Add Nominees for your Investments',
     pageDescription: 'Add a nominee for your trading account',
     pageIconUrl: 'https://picsum.photos/200/300',
-    manual: {
-      iconUrl: 'https://picsum.photos/20/20',
-      cta: {
-        text: 'ADD NOMINEE',
-        type: 0,
-      },
+    stepLabel: '3. PROFILE DETAILS',
+    selectionScreen: {
+      optionAddNomineeTitle: 'Add Nominee',
+      optionAddNomineeBadge: 'Recommended',
+      optionAddNomineeDescription: 'Nominee details are required to designate a beneficiary for your account in case of unforeseen events.',
+      optionSkipTitle: "I don't want to add nominees now",
+      optionSkipDescription: 'Do it later from the profile settings',
+      cta: { text: 'CONTINUE', type: 0 },
+    },
+    addNomineeScreen: {
+      nomineeCardHeaderPrefix: 'NOMINEE #',
+      formComponents: [
+        {
+          fieldType: 1,
+          identifier: 'nomineeName',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter nominee name',
+            title: 'Nominee Name',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'relationship',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter your relationship with nominee',
+            title: 'Relationship',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'mobileNumber',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter Mobile Number',
+            title: 'Mobile Number',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'emailAddress',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter email address',
+            title: 'Email Address',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'addressLine1',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter address line 1',
+            title: 'Address line 1',
+            deeplink: '',
+          },
+          isMandatory: true,
+        },
+        {
+          fieldType: 1,
+          identifier: 'addressLine2',
+          iconUrl: null,
+          fieldAttributes: {
+            isLocked: false,
+            defaultValue: '',
+            placeholder: 'Enter address line 2 (Optional)',
+            title: 'Address line 2',
+            deeplink: '',
+          },
+          isMandatory: false,
+        },
+        {
+          // Pincode + Share Percentage — side by side (fieldType 11)
+          fieldType: 11,
+          identifier: 'pincodeShareRow',
+          iconUrl: null,
+          fieldAttributes: {
+            defaultValue: '',
+            placeholder: '',
+            title: '',
+            deeplink: '',
+            horizontalComponents: [
+              {
+                fieldType: 1,
+                identifier: 'pincode',
+                iconUrl: null,
+                fieldAttributes: {
+                  isLocked: false,
+                  defaultValue: '',
+                  placeholder: 'Enter pincode',
+                  title: 'Pincode',
+                  deeplink: '',
+                },
+                isMandatory: false,
+              },
+              {
+                fieldType: 1,
+                identifier: 'sharePercentage',
+                iconUrl: null,
+                fieldAttributes: {
+                  isLocked: false,
+                  defaultValue: '',
+                  placeholder: 'eg: 50%',
+                  title: 'Share Percentage',
+                  deeplink: '',
+                },
+                isMandatory: false,
+              },
+            ],
+          },
+          isMandatory: false,
+        },
+        {
+          // Document Type (dropdown) + Document Number — side by side (fieldType 11)
+          fieldType: 11,
+          identifier: 'documentRow',
+          iconUrl: null,
+          fieldAttributes: {
+            defaultValue: '',
+            placeholder: '',
+            title: '',
+            deeplink: '',
+            horizontalComponents: [
+              {
+                fieldType: 8,
+                identifier: 'documentType',
+                iconUrl: null,
+                fieldAttributes: {
+                  isLocked: false,
+                  defaultValue: '',
+                  placeholder: 'Select type',
+                  title: 'Document Type',
+                  deeplink: '',
+                  dropdownList: [],
+                },
+                isMandatory: false,
+              },
+              {
+                fieldType: 1,
+                identifier: 'documentNumber',
+                iconUrl: null,
+                fieldAttributes: {
+                  isLocked: false,
+                  defaultValue: '',
+                  placeholder: 'Enter Number',
+                  title: 'Document Number',
+                  deeplink: '',
+                },
+                isMandatory: false,
+              },
+            ],
+          },
+          isMandatory: false,
+        },
+      ],
+      ctaList: [
+        {
+          title: '+ ADD ANOTHER NOMINEE DETAILS',
+          eventTitle: null,
+          type: 2,
+          isPrimary: false,
+          winzoButtonType: 1,
+        },
+        {
+          title: 'SAVE & CONTINUE',
+          eventTitle: null,
+          type: 1,
+          isPrimary: true,
+          winzoButtonType: 2,
+        },
+        {
+          title: "I DON'T WANT TO ADD NOMINEES",
+          eventTitle: null,
+          type: 2,
+          isPrimary: false,
+          winzoButtonType: 1,
+        },
+      ],
     },
   },
 
   [ONBOARDING_STEP.INCOME_PROOF]: {
-    pageTitle: 'Upload income proof',
-    pageDescription: 'Upload a valid income proof document to activate F&O trading',
+    pageTitle: 'Income Verification',
+    pageDescription: 'This is required for F&O trading as per regulations. Verify your income proof via your Mobile Number.',
     pageIconUrl: 'https://picsum.photos/200/300',
-    manual: {
-      iconUrl: 'https://picsum.photos/20/20',
-      note: 'Note: Accepted documents: salary slip, bank statement, ITR',
-      cta: {
-        text: 'UPLOAD DOCUMENT',
-        type: 0,
+    verificationFailure: {
+      pageTitle: 'Verification Failed',
+      pageDescription: 'We were unable to complete your income verification.',
+      pageIconUrl: 'https://picsum.photos/20/20',
+      ctaList: [
+        {
+          title: 'TRY AGAIN',
+          eventTitle: null,
+          type: 1,
+          isPrimary: true,
+          winzoButtonType: 2,
+        },
+      ],
+      uploadManuallyLink: 'UPLOAD MANUALLY',
+    },
+    incomeVerification: {
+      stepLabel: '4. INCOME VERIFICATION',
+      pageTitle: 'Income Verification',
+      pageDescription: 'This is required for F&O trading as per regulations. Verify your income proof via your Mobile Number.',
+      pageIconUrl: 'https://picsum.photos/200/300',
+      footerText: 'Access your bank account instantly and securely via SETU',
+      uploadManuallyLink: 'UPLOAD MANUALLY',
+      cta: { text: 'VERIFY USING MOBILE NUMBER', type: 0 },
+    },
+    manualUpload: {
+      stepLabel: '4. INCOME VERIFICATION (MANUALLY)',
+      pageTitle: 'Upload Documents',
+      pageDescription: 'Upload any of the given documents as an income proof to enable F&O.',
+      selectDocumentLabel: 'Select Document',
+      documentTypes: [
+        { label: 'Latest Income-Tax Return (ITR) acknowledgment', value: 'it_return', isDefault: true },
+        { label: 'Bank statement (last 6 months)', value: 'bank_statement' },
+        { label: 'Salary slips (last 3 months)', value: 'salary_slip' },
+        { label: 'Form 16 (latest)', value: 'form_16' },
+      ],
+      uploadField: {
+        placeholder: 'Upload Document',
+        acceptedFormats: ['pdf', 'doc'],
+        errorText: "This file type isn't supported. Please upload a PDF or DOC.",
       },
+      passwordProtected: {
+        checkboxLabel: 'Check if the document is password protected',
+        passwordPlaceholder: 'Enter the document password here',
+      },
+      toastMessages: {
+        decryptError: 'Unable to decrypt the proof of income',
+        success: 'Income details saved!',
+      },
+      cta: { text: 'NEXT', type: 0, loadingText: '...' },
     },
   },
 
