@@ -1,5 +1,5 @@
 import { DataSourceOptions } from 'typeorm';
-import { DEVELOPMENT, nodeEnv, PRODUCTION } from './constants/AppConstants';
+import { nodeEnv, PRODUCTION } from './constants/AppConstants';
 import 'dotenv/config';
 
 export const DATABASE_CONNECTIONS = [
@@ -12,20 +12,15 @@ export const DATABASE_CONNECTIONS = [
       username: process.env.DB_USER,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-      synchronize: false,
+      synchronize: true,
       migrationsRun: false,
       logging: nodeEnv != PRODUCTION,
       entities: [__dirname + '/Entity/**/*.{js,ts}'],
       migrations: [__dirname + '/migrations/**/*.{js,ts}'],
       subscribers: [__dirname + '/subscribers/**/*.{js,ts}'],
-      ssl: nodeEnv === DEVELOPMENT ? false : true,
+      ssl: false,
       extra: {
-        ssl:
-          nodeEnv === DEVELOPMENT
-            ? false
-            : {
-                rejectUnauthorized: false,
-              },
+        ssl: false,
         poolSize: 100,
         connectionTimeoutMillis: 10000,
       },
