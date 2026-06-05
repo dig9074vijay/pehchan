@@ -1209,15 +1209,27 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.AADHAAR_E_SIGN_DOCUMENTS]: {
-    pageTitle: 'e-Sign documents',
-    pageDescription: 'Sign the required documents digitally using your Aadhaar OTP',
-    pageIconUrl: 'https://picsum.photos/200/300',
-    manual: {
-      iconUrl: 'https://picsum.photos/20/20',
-      note: 'Note: You will receive an OTP on your Aadhaar-linked mobile number',
-      cta: {
-        text: 'START e-SIGN',
-        type: 0,
+    pageStep: '5. E-SIGN',
+    pageTitle: 'Aadhaar E-Sign',
+    pageDescription: 'You will receive an OTP on the number linked to your Aadhaar Card.',
+    pageIconUrl: 'https://your-cdn.com/images/aadhaar-esign.png',
+
+    illustration: {
+      type: 'document-sign',
+      iconUrl: 'https://your-cdn.com/images/aadhaar-esign-illustration.png',
+    },
+
+    cta: {
+      text: 'E-SIGN AADHAAR',
+      type: 0,
+    },
+
+    theme: {
+      primaryColor: '#8B2CF5',
+      backgroundColor: '#E5E5E5',
+      ctaGradient: {
+        start: '#46D000',
+        end: '#008A00',
       },
     },
   },
