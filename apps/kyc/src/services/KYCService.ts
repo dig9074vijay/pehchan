@@ -228,7 +228,6 @@ export class KYCService {
           phone: application.phone,
           email: application.email,
           currentStep: application.currentStep,
-          nextStep: application.nextStep,
           isApplicationCompleted: application.isApplicationCompleted,
         },
       };

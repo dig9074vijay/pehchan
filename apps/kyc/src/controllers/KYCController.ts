@@ -91,7 +91,13 @@ export class KYCController {
       return {
         success: true,
         isNew,
-        user: application,
+        user: {
+          id: application.id,
+          phone: application.phone,
+          currentStep: application.currentStep,
+          isEmailVerified: application.isEmailVerified,
+          isApplicationCompleted: application.isApplicationCompleted,
+        },
         data,
       };
     } catch (error) {

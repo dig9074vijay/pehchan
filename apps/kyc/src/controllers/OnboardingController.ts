@@ -460,7 +460,6 @@ export class OnboardingController {
                     email: { type: 'string', example: 'arjun@example.com' },
                     signatureUploaded: { type: 'boolean', example: true },
                     currentStep: { type: 'string', example: 'nominee' },
-                    nextStep: { type: 'string', example: 'nominee' },
                   },
                 },
               },
@@ -848,14 +847,8 @@ The endpoint reverse-geocodes the provided coordinates to confirm the user is in
         'application/json': {
           schema: {
             type: 'object',
-            required: ['dateOfBirth', 'location'],
+            required: ['location'],
             properties: {
-              dateOfBirth: {
-                type: 'string',
-                format: 'date',
-                example: '1990-01-15',
-                description: 'Applicant date of birth (YYYY-MM-DD)',
-              },
               location: {
                 type: 'object',
                 required: ['latitude', 'longitude', 'accuracy'],
@@ -918,11 +911,10 @@ The endpoint reverse-geocodes the provided coordinates to confirm the user is in
   @ResponseSchema(ErrorResponse, { statusCode: 400, description: 'Prerequisite not met or validation error' })
   public async generateESignRequest(
     @CurrentUser() user: UserPayload,
-    @Body() body: { dateOfBirth: string; location: { latitude: number; longitude: number; accuracy: number } }
+    @Body() body: { location: { latitude: number; longitude: number; accuracy: number } }
   ): Promise<UserResponse | ErrorResponse> {
     return await this.onboardingService.generateESignRequest(user.applicationId!, {
       applicationId: user.applicationId!,
-      dateOfBirth: body.dateOfBirth,
       location: body.location,
     });
   }
@@ -1057,7 +1049,7 @@ On success the response includes the pre-signed S3 URL of the signed document re
   // Digilocker Address Flow
   // ---------------------------------------------------------------------------
 
-  @Post('/digilocker/start')
+  @Post('/address-verification/start')
   @HttpCode(200)
   @OpenAPI({
     summary: 'Initiate Digilocker flow',
@@ -1074,7 +1066,7 @@ The session is valid for 30 minutes.`,
     return await this.onboardingService.initiateDigilockerFlow(user.applicationId!);
   }
 
-  @Get('/digilocker/aadhaar-details')
+  @Get('/address-verification/aadhaar-details')
   @HttpCode(200)
   @OpenAPI({
     summary: 'Get Aadhaar address details from Digilocker',

@@ -184,7 +184,6 @@ export interface RPDResponse {
 
 export interface ESignRequest {
   applicationId: string;
-  dateOfBirth: string;
   location: Location;
 }
 

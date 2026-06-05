@@ -193,7 +193,6 @@ export class OnboardingService {
           phone: updatedApplication.phone,
           email: updatedApplication.email,
           currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
           isEmailVerified: updatedApplication.isEmailVerified,
           isApplicationCompleted: updatedApplication.isApplicationCompleted,
         },
@@ -283,7 +282,6 @@ export class OnboardingService {
           phone: freshApplication.phone,
           email: freshApplication.email,
           currentStep: freshApplication.nextStep,
-          nextStep: freshApplication.nextStep,
           isEmailVerified: freshApplication.isEmailVerified,
           isApplicationCompleted: freshApplication.isApplicationCompleted,
         },
@@ -615,7 +613,6 @@ export class OnboardingService {
           pan: updatedApplication.pan,
           name: updatedApplication.name,
           currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
           isPanVerified: updatedApplication.isPanVerified,
           isApplicationCompleted: updatedApplication.isApplicationCompleted,
         },
@@ -660,7 +657,6 @@ export class OnboardingService {
           pan: updatedApplication.pan,
           name: updatedApplication.name,
           currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
           isPanVerified: updatedApplication.isPanVerified,
           isApplicationCompleted: updatedApplication.isApplicationCompleted,
         },
@@ -893,7 +889,6 @@ export class OnboardingService {
           name: updatedApplication.name,
           dateOfBirth: updatedApplication.dateOfBirth,
           currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
           isPanVerified: updatedApplication.isPanVerified,
           isApplicationCompleted: updatedApplication.isApplicationCompleted,
         },
@@ -1158,7 +1153,6 @@ export class OnboardingService {
           dateOfBirth: updatedApplication.dateOfBirth,
           category: updatedApplication.category,
           currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
           isPanVerified: updatedApplication.isPanVerified,
           isApplicationCompleted: updatedApplication.isApplicationCompleted,
         },
@@ -1422,7 +1416,6 @@ export class OnboardingService {
           eSignatureCompleted: updatedApplication.eSignatureCompleted,
           kraSignatureID: updatedApplication.kraSignatureId,
           currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
           rejectedSteps: updatedApplication.rejectedSteps,
           assignedTo: updatedApplication.assignedTo,
           verifiedAt: updatedApplication.verifiedAt,
@@ -2026,7 +2019,6 @@ export class OnboardingService {
           eSignatureCompleted: updatedApplication!.eSignatureCompleted,
           kraSignatureID: updatedApplication!.kraSignatureId,
           currentStep: updatedApplication!.currentStep,
-          nextStep: updatedApplication!.nextStep,
           rejectedSteps: updatedApplication!.rejectedSteps,
           assignedTo: updatedApplication!.assignedTo,
           verifiedAt: updatedApplication!.verifiedAt,
@@ -2218,7 +2210,6 @@ export class OnboardingService {
           eSignatureCompleted: updatedApplication.eSignatureCompleted,
           kraSignatureID: updatedApplication.kraSignatureId,
           currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
           rejectedSteps: updatedApplication.rejectedSteps,
           assignedTo: updatedApplication.assignedTo,
           verifiedAt: updatedApplication.verifiedAt,
@@ -2268,7 +2259,6 @@ export class OnboardingService {
               id: updatedApplication.id,
               phone: updatedApplication.phone,
               currentStep: updatedApplication.currentStep,
-              nextStep: updatedApplication.nextStep,
             }
           : undefined,
         data: getStepUiConfig(ONBOARDING_STEP.SIGNATURE) ?? undefined,
@@ -2690,33 +2680,33 @@ export class OnboardingService {
       // Generate/reuse UCC (user client code) from PAN
       const ucc = application.ucc || this.generateUCC(application.pan || '');
 
-      // Fetch required documents from storage in parallel
-      const [selfieResult, aadhaarResult, panResult, signatureResult] = await Promise.all([
-        this.storageClient.getObject('selfies', applicationId),
-        this.storageClient.getObject('aadhaar-cards-front', applicationId),
-        this.storageClient.getObject('pan-cards', applicationId),
-        this.storageClient.getObject('signatures', applicationId),
-      ]);
+      // // Fetch required documents from storage in parallel
+      // const [selfieResult, aadhaarResult, panResult, signatureResult] = await Promise.all([
+      //   this.storageClient.getObject('selfies', applicationId),
+      //   this.storageClient.getObject('aadhaar-cards-front', applicationId),
+      //   this.storageClient.getObject('pan-cards', applicationId),
+      //   this.storageClient.getObject('signatures', applicationId),
+      // ]);
 
-      if (!selfieResult.success || !aadhaarResult.success || !panResult.success || !signatureResult.success) {
-        console.error('[OnboardingService] Failed to fetch one or more required documents', {
-          selfie: selfieResult.success,
-          aadhaar: aadhaarResult.success,
-          pan: panResult.success,
-          signature: signatureResult.success,
-        });
-        return { success: false, message: 'Error completing request, try again' };
-      }
+      // if (!selfieResult.success || !aadhaarResult.success || !panResult.success || !signatureResult.success) {
+      //   console.error('[OnboardingService] Failed to fetch one or more required documents', {
+      //     selfie: selfieResult.success,
+      //     aadhaar: aadhaarResult.success,
+      //     pan: panResult.success,
+      //     signature: signatureResult.success,
+      //   });
+      //   return { success: false, message: 'Error completing request, try again' };
+      // }
 
-      // Fetch income proof document if applicable
-      let incomeProofBuffer: Buffer | undefined;
-      if (application.isIncomeProofVerified && application.incomeProofDocumentType) {
-        const incomeProofBucket = application.incomeProofDocumentType === 'setu' ? 'setu-income-proof' : 'income-proof';
-        const incomeProofResult = await this.storageClient.getObject(incomeProofBucket, applicationId);
-        if (incomeProofResult.success && incomeProofResult.buffer) {
-          incomeProofBuffer = incomeProofResult.buffer;
-        }
-      }
+      // // Fetch income proof document if applicable
+      // let incomeProofBuffer: Buffer | undefined;
+      // if (application.isIncomeProofVerified && application.incomeProofDocumentType) {
+      //   const incomeProofBucket = application.incomeProofDocumentType === 'setu' ? 'setu-income-proof' : 'income-proof';
+      //   const incomeProofResult = await this.storageClient.getObject(incomeProofBucket, applicationId);
+      //   if (incomeProofResult.success && incomeProofResult.buffer) {
+      //     incomeProofBuffer = incomeProofResult.buffer;
+      //   }
+      // }
 
       // Reverse geocode location and validate country
       const location = request.location;
@@ -2763,7 +2753,6 @@ export class OnboardingService {
         signUrl: eSignResult.signUrl,
         place,
         nominees: nominees.length,
-        incomeProof: !!incomeProofBuffer,
       });
 
       const response: Array<{
@@ -2850,7 +2839,7 @@ export class OnboardingService {
    */
   async verifyESignCompletion(
     applicationId: string
-  ): Promise<{ success: boolean; message: string; data?: { signedDocumentUrl?: string } }> {
+  ): Promise<{ success: boolean; message: string; data?: { signedDocumentUrl?: string; stepData: any } }> {
     try {
       const application = await this.applicationService.getApplicationById(applicationId);
       if (!application || !application.eSignatureId) {
@@ -2884,12 +2873,13 @@ export class OnboardingService {
         currentStep: OnboardingStep.E_SIGN_COMPLETED,
         nextStep: OnboardingStep.VERIFICATION_PENDING,
       });
-
+      const stepData = getStepUiConfig(ONBOARDING_STEP.COMPLETED);
       return {
         success: true,
         message: 'E-Sign verified successfully',
         data: {
           signedDocumentUrl: eSignStatus.signedDocumentUrl,
+          stepData,
         },
       };
     } catch (error) {
@@ -2914,7 +2904,6 @@ export class OnboardingService {
         data: {
           id: application.id,
           currentStep: application.currentStep,
-          nextStep: application.nextStep,
           isApplicationCompleted: application.isApplicationCompleted,
           isPanVerified: application.isPanVerified,
           isEmailVerified: application.isEmailVerified,
@@ -3333,7 +3322,6 @@ export class OnboardingService {
           dateOfBirth: updatedApplication.dateOfBirth,
           aadhaarNumber: updatedApplication.aadhaarNumber,
           currentStep: updatedApplication.currentStep,
-          nextStep: updatedApplication.nextStep,
           isPanVerified: updatedApplication.isPanVerified,
           isEmailVerified: updatedApplication.isEmailVerified,
           isApplicationCompleted: updatedApplication.isApplicationCompleted,
