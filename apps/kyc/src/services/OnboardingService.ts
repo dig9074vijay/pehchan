@@ -2721,9 +2721,7 @@ export class OnboardingService {
 
       // TODO: Replace with a real generated KYC PDF from a PDF processor service.
       // Using a minimal valid PDF for testing the e-sign flow end-to-end.
-      const kycDocumentBase64 =
-        'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFsgMyAwIFIgXSAvQ291bnQgMSA+PgplbmRvYmoKMyAwIG9iago8PCAvVHlwZSAvUGFnZSAvUGFyZW50IDIgMCBSIC9NZWRpYUJveCBbMCAwIDYxMiA3OTJdIC9Db250ZW50cyA0IDAgUiAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMQogNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA0NCA+PgpzdHJlYW0KQlQgL0YxIDI0IFRmIDEwMCA3MDAgVGQgKEhlbGxvLCBQREYhKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAxMDEgMDAwMDAgbiAKMDAwMDAwMDE2NiAwMDAwMCBuIAowMDAwMDAwMjI3IDAwMDAwIG4gCjAwMDAwMDAzNTAgMDAwMDAgbiAKMDAwMDAwMDQzNSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjUwNgolJUVPRg==';
-
+      const kycDocumentBase64 = this.generateSimplePdfBase64(application);
       // KYC sign coordinates on the PDF
       const kycCoordinates: ESignCoordinate[] = [{ x1: 400.65, y1: 30, x2: 507.17, y2: 70, pageNumber: 1 }];
 
@@ -2740,7 +2738,7 @@ export class OnboardingService {
 
       // Generate KYC e-sign request via HyperVerge
       const eSignResult = await eSignClient.generateESignRequest({
-        transactionId: `${applicationId}_kyc_${Date.now()}`,
+        transactionId: `${applicationId}_kyc_${Date.now()}_1`,
         inviteeName,
         inviteeEmail,
         inviteePhone: application.phone,
@@ -2820,6 +2818,72 @@ export class OnboardingService {
       console.error('[OnboardingService] Generate E-Sign error:', error);
       return { success: false, message: 'Failed to generate E-Sign request' };
     }
+  }
+
+  private generateSimplePdfBase64(application: any): string {
+    const content = `
+KYC DOCUMENT
+
+Name: ${application.fullName || application.name}
+PAN: ${application.pan}
+Email: ${application.email}
+Phone: ${application.phone}
+UCC: ${application.ucc || ''}
+
+Generated On: ${new Date().toISOString()}
+`;
+
+    const pdf = `%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+
+3 0 obj
+<< /Type /Page
+   /Parent 2 0 R
+   /MediaBox [0 0 612 792]
+   /Contents 4 0 R
+   /Resources <<
+      /Font <<
+         /F1 5 0 R
+      >>
+   >>
+>>
+endobj
+
+4 0 obj
+<< /Length ${content.length + 30} >>
+stream
+BT
+/F1 12 Tf
+50 750 Td
+(${content.replace(/\n/g, ') Tj T* (')}) Tj
+ET
+endstream
+endobj
+
+5 0 obj
+<<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+>>
+endobj
+
+xref
+0 6
+0000000000 65535 f
+trailer
+<< /Root 1 0 R /Size 6 >>
+startxref
+0
+%%EOF`;
+
+    return Buffer.from(pdf).toString('base64');
   }
 
   /**
