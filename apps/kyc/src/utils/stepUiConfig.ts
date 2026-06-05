@@ -1287,14 +1287,46 @@ const STEP_UI_CONFIG: Record<string, StepUiConfig> = {
   },
 
   [ONBOARDING_STEP.COMPLETED]: {
-    pageTitle: 'Onboarding complete',
-    pageDescription: 'Your onboarding is complete. Welcome to your trading journey!',
-    pageIconUrl: 'https://picsum.photos/200/300',
-    manual: {
-      iconUrl: 'https://picsum.photos/20/20',
-      cta: {
-        text: 'GO TO DASHBOARD',
-        type: 1,
+    pageStatus: 'SUBMISSION SUCCESSFUL',
+
+    pageTitle: 'KYC Verification Pending',
+
+    pageDescription: 'Verification within next 24-72 hrs.',
+
+    pageIconUrl: 'https://your-cdn.com/images/kyc-verification-pending.png',
+
+    timeline: [
+      {
+        status: 'completed',
+        title: 'Submitted',
+        description: 'Your onboarding application has been submitted.',
+        icon: 'success',
+      },
+      {
+        status: 'in_progress',
+        title: 'Verification',
+        description: 'Please wait for 24-72 hrs business days until the Exchange verified your details.',
+        icon: 'pending',
+      },
+      {
+        status: 'upcoming',
+        title: 'Approved',
+        description: 'Your account will be activated once verification is completed.',
+        icon: 'pending',
+      },
+    ],
+
+    cta: {
+      text: 'BACK TO ZO INVEST',
+      type: 0,
+    },
+
+    theme: {
+      primaryColor: '#8B2CF5',
+      backgroundColor: '#E5E5E5',
+      ctaGradient: {
+        start: '#46D000',
+        end: '#008A00',
       },
     },
   },
